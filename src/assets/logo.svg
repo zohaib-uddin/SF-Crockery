@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 60" width="240" height="60" fill="none">
+  <!-- Cloche / Plate Emblem -->
+  <rect x="4" y="8" width="44" height="44" rx="10" fill="#111827" />
+  <path d="M16 32 C16 23, 36 23, 36 32 Z" fill="#EF4444" />
+  <circle cx="26" cy="21" r="2.5" fill="#EF4444" />
+  <rect x="14" y="34" width="24" height="3" rx="1.5" fill="#FFFFFF" />
+  <text x="26" y="44" font-family="system-ui, -apple-system, sans-serif" font-size="9" font-weight="900" fill="#FFFFFF" text-anchor="middle">SM</text>
+  
+  <!-- Wordmark -->
+  <text x="58" y="36" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="800" fill="#111827" letter-spacing="-0.5">SM Crockery</text>
+  <text x="195" y="36" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="800" fill="#EF4444">.pk</text>
+  <text x="59" y="48" font-family="system-ui, -apple-system, sans-serif" font-size="8" font-weight="600" fill="#6B7280" letter-spacing="1.5">PREMIUM KITCHEN &amp; DINING</text>
+</svg>
