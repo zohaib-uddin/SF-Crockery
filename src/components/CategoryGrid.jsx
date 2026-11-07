@@ -33,7 +33,8 @@ const categoryIcons = {
 };
 
 export const CategoryGrid = () => {
-  const { selectedCategory, setSelectedCategory } = useStore();
+  const { selectedCategory, setSelectedCategory, categories } = useStore();
+  const categoryList = categories && categories.length > 0 ? categories : CATEGORIES;
 
   const handleCategoryClick = (catName) => {
     if (selectedCategory.toLowerCase() === catName.toLowerCase()) {
@@ -81,9 +82,10 @@ export const CategoryGrid = () => {
         </button>
 
         {/* Dynamic Category Items */}
-        {CATEGORIES.map((cat) => {
+        {categoryList.map((cat) => {
           const isSelected = selectedCategory.toLowerCase() === cat.name.toLowerCase();
           const IconComponent = categoryIcons[cat.name] || categoryIcons[cat.shortName] || Utensils;
+          const displayImage = cat.image_url || cat.imageUrl;
 
           return (
             <button
@@ -97,9 +99,9 @@ export const CategoryGrid = () => {
             >
               {/* Category Thumbnail / Icon Avatar */}
               <div className="relative w-12 h-12 rounded-full overflow-hidden border border-gray-200 bg-white shadow-2xs flex items-center justify-center mb-2 transition-transform duration-200 group-hover:scale-110">
-                {cat.imageUrl ? (
+                {displayImage ? (
                   <img
-                    src={cat.imageUrl}
+                    src={displayImage}
                     alt={cat.name}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover rounded-full"

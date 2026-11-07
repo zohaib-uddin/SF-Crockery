@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   checkoutOrder,
+  createDirectOrder,
   getUserOrders,
   getOrderById,
   updateOrderStatus,
@@ -9,6 +10,13 @@ import { authMiddleware } from '../middleware/authMiddleware.ts';
 import { adminMiddleware } from '../middleware/adminMiddleware.ts';
 
 const router = Router();
+
+/**
+ * @route   POST /api/orders
+ * @desc    Direct checkout creation from storefront (saves to DB and notifies admin)
+ * @access  Public / Authenticated
+ */
+router.post('/', createDirectOrder);
 
 /**
  * @route   POST /api/orders/checkout

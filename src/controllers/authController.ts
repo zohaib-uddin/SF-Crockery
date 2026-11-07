@@ -21,28 +21,54 @@ const generateToken = (payload: { id: string; email: string; role?: string }): s
 // In-memory fallback store for offline development when DATABASE_URL is placeholder
 export const fallbackProfiles = new Map<string, any>([
   [
-    'admin@smcrockery.com',
+    'admin@smcrockery.pk',
     {
       id: '00000000-0000-0000-0000-000000000001',
-      full_name: 'Store Administrator',
-      email: 'admin@smcrockery.com',
-      phone: '+92 300 1234567',
-      password: bcrypt.hashSync('AdminPassword123!', 10),
+      full_name: 'SM Crockery Administrator',
+      email: 'admin@smcrockery.pk',
+      phone: '+92 305 7157770',
+      password: bcrypt.hashSync('admin123', 10),
       role: 'admin',
       avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
       created_at: new Date().toISOString(),
     },
   ],
   [
-    'customer@smcrockery.com',
+    'admin@smcrockery.com',
+    {
+      id: '00000000-0000-0000-0000-000000000001',
+      full_name: 'SM Crockery Administrator',
+      email: 'admin@smcrockery.com',
+      phone: '+92 305 7157770',
+      password: bcrypt.hashSync('admin123', 10),
+      role: 'admin',
+      avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+      created_at: new Date().toISOString(),
+    },
+  ],
+  [
+    'customer@example.pk',
     {
       id: '00000000-0000-0000-0000-000000000002',
-      full_name: 'Ayesha Khan',
-      email: 'customer@smcrockery.com',
-      phone: '+92 321 7654321',
-      password: bcrypt.hashSync('CustomerPassword123!', 10),
+      full_name: 'Zohaib Uddin',
+      email: 'customer@example.pk',
+      phone: '+92 300 1234567',
+      password: bcrypt.hashSync('customer123', 10),
       role: 'customer',
       avatar_url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80',
+      created_at: new Date().toISOString(),
+    },
+  ],
+  [
+    'amina@example.pk',
+    {
+      id: '00000000-0000-0000-0000-000000000003',
+      full_name: 'Amina Tariq',
+      email: 'amina@example.pk',
+      phone: '+92 321 9876543',
+      password: bcrypt.hashSync('customer123', 10),
+      role: 'customer',
+      avatar_url: null,
       created_at: new Date().toISOString(),
     },
   ],
@@ -98,6 +124,14 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
          RETURNING id, full_name, email, phone, role, avatar_url, created_at`,
         [newUserId, fullName.trim(), normalizedEmail, phone || null, hashedPassword]
       );
+
+      // Also sync into users table if it exists
+      await pool.query(
+        `INSERT INTO users (name, email, password, role, phone)
+         VALUES ($1, $2, $3, 'customer', $4)
+         ON CONFLICT (email) DO NOTHING`,
+        [fullName.trim(), normalizedEmail, hashedPassword, phone || null]
+      ).catch(() => {});
 
       const createdUser = insertResult.rows[0];
 
@@ -196,23 +230,44 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
     const isPlaceholder = !connectionString || connectionString.includes('YOUR_RESETTED_PASSWORD');
 
     if (!isPlaceholder) {
-      // 1. Query user from profiles table
-      const userResult = await pool.query(
-        `SELECT id, full_name, email, phone, role, avatar_url, password
+      // 1. Query user from profiles table or users table
+      let userResult = await pool.query(
+        `SELECT id::text, full_name, email, phone, role, avatar_url, password
          FROM public.profiles
          WHERE LOWER(email) = $1`,
         [normalizedEmail]
       );
 
-      if (userResult.rows.length === 0) {
+      let user = userResult.rows[0];
+
+      if (!user) {
+        // Check users table (created by seed)
+        const fallbackUsersRes = await pool.query(
+          `SELECT id::text, name AS full_name, email, phone, role, password
+           FROM users
+           WHERE LOWER(email) = $1`,
+          [normalizedEmail]
+        ).catch(() => ({ rows: [] }));
+
+        if (fallbackUsersRes.rows.length > 0) {
+          user = fallbackUsersRes.rows[0];
+          // Sync into profiles table
+          await pool.query(
+            `INSERT INTO public.profiles (full_name, email, phone, password, role)
+             VALUES ($1, $2, $3, $4, $5)
+             ON CONFLICT (email) DO NOTHING`,
+            [user.full_name, user.email, user.phone, user.password, user.role]
+          ).catch(() => {});
+        }
+      }
+
+      if (!user) {
         res.status(401).json({
           success: false,
           message: 'Invalid email or password.',
         });
         return;
       }
-
-      const user = userResult.rows[0];
 
       // 2. Compare password with bcryptjs.compare
       const isPasswordValid = await bcrypt.compare(password, user.password);
@@ -316,14 +371,29 @@ export const getUserProfile = async (req: AuthenticatedRequest, res: Response): 
     const isPlaceholder = !connectionString || connectionString.includes('YOUR_RESETTED_PASSWORD');
 
     if (!isPlaceholder) {
-      const result = await pool.query(
-        `SELECT id, full_name, email, phone, role, avatar_url, created_at, updated_at
+      let result = await pool.query(
+        `SELECT id::text, full_name, email, phone, role, avatar_url, created_at, updated_at
          FROM public.profiles
-         WHERE id = $1`,
-        [userId]
+         WHERE id::text = $1`,
+        [String(userId)]
       );
 
-      if (result.rows.length === 0) {
+      let targetRow = result.rows[0];
+
+      if (!targetRow) {
+        const fallbackRes = await pool.query(
+          `SELECT id::text, name AS full_name, email, phone, role, created_at, updated_at
+           FROM users
+           WHERE id::text = $1`,
+          [String(userId)]
+        ).catch(() => ({ rows: [] as any[] }));
+
+        if (fallbackRes.rows.length > 0) {
+          targetRow = fallbackRes.rows[0];
+        }
+      }
+
+      if (!targetRow) {
         res.status(404).json({
           success: false,
           message: 'User profile not found in database.',
@@ -331,7 +401,7 @@ export const getUserProfile = async (req: AuthenticatedRequest, res: Response): 
         return;
       }
 
-      const row = result.rows[0];
+      const row = targetRow;
       const userProfile: UserProfileResponse = {
         id: row.id,
         fullName: row.full_name,

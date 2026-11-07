@@ -48,11 +48,24 @@ export const authMiddleware = async (
 
     if (!isPlaceholder) {
       const userResult = await pool.query(
-        'SELECT id, full_name, email, role FROM public.profiles WHERE id = $1',
-        [decoded.id]
-      );
+        'SELECT id::text, full_name, email, role FROM public.profiles WHERE id::text = $1',
+        [String(decoded.id)]
+      ).catch(() => ({ rows: [] as any[] }));
 
-      if (userResult.rows.length === 0) {
+      let userRow = userResult.rows[0];
+
+      if (!userRow) {
+        const usersFallback = await pool.query(
+          'SELECT id::text, name as full_name, email, role FROM users WHERE id::text = $1',
+          [String(decoded.id)]
+        ).catch(() => ({ rows: [] as any[] }));
+
+        if (usersFallback.rows.length > 0) {
+          userRow = usersFallback.rows[0];
+        }
+      }
+
+      if (!userRow) {
         res.status(401).json({
           success: false,
           message: 'Unauthorized. User record no longer exists in database.',
@@ -61,9 +74,9 @@ export const authMiddleware = async (
       }
 
       req.user = {
-        id: userResult.rows[0].id,
-        email: userResult.rows[0].email,
-        role: userResult.rows[0].role,
+        id: userRow.id,
+        email: userRow.email,
+        role: userRow.role,
       };
     } else {
       // In offline/placeholder mode, attach decoded payload

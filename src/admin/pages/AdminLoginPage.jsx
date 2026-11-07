@@ -18,8 +18,8 @@ export const AdminLoginPage = () => {
   const location = useLocation();
   const { login } = useAdminAuth();
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('admin@smcrockery.pk');
+  const [password, setPassword] = useState('admin123');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -47,9 +47,9 @@ export const AdminLoginPage = () => {
   };
 
   const handleFillDemoAdmin = () => {
-    setEmail('admin@smcrockery.com');
-    setPassword('AdminPassword123!');
-    toast('Demo Admin credentials populated!', { icon: '🔑' });
+    setEmail('admin@smcrockery.pk');
+    setPassword('admin123');
+    toast('Admin credentials populated!', { icon: '🔑' });
   };
 
   return (
@@ -142,8 +142,8 @@ export const AdminLoginPage = () => {
           {/* Quick Demo Autofill Banner */}
           <div className="p-3.5 bg-blue-50/80 border border-blue-100 rounded-xl flex items-center justify-between text-xs">
             <div>
-              <p className="font-semibold text-blue-900">Need quick testing credentials?</p>
-              <p className="text-blue-700 text-[11px]">admin@smcrockery.com &bull; AdminPassword123!</p>
+              <p className="font-semibold text-blue-900">Administrator Credentials:</p>
+              <p className="text-blue-700 text-[11px]">admin@smcrockery.pk &bull; admin123</p>
             </div>
             <button
               type="button"
@@ -169,7 +169,7 @@ export const AdminLoginPage = () => {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@smcrockery.com"
+                  placeholder="admin@smcrockery.pk"
                   required
                   className="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-lg text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                 />

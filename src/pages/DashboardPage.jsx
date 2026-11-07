@@ -26,19 +26,33 @@ export const DashboardPage = () => {
     wishlist,
     toggleWishlist,
     addToCart,
-    updateUserProfile
+    updateUserProfile,
+    fetchUserOrders,
   } = useStore();
 
   const [activeTab, setActiveTab] = useState('orders'); // 'profile' | 'orders' | 'wishlist'
   const [selectedOrderModal, setSelectedOrderModal] = useState(null);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({
-    name: user?.name || 'Zohaib Uddin',
-    email: user?.email || 'zohaibuddin3768@gmail.com',
-    phone: user?.phone || '+92 305 7157770',
-    address: user?.address || 'Dhedhi Business Avenue, SITE Area',
-    city: user?.city || 'Karachi',
+    name: user?.name || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
+    address: user?.address || '',
+    city: user?.city || '',
   });
+
+  React.useEffect(() => {
+    if (user) {
+      fetchUserOrders();
+      setProfileForm({
+        name: user.name || '',
+        email: user.email || '',
+        phone: user.phone || '',
+        address: user.address || '',
+        city: user.city || '',
+      });
+    }
+  }, [user, fetchUserOrders]);
 
   const handleProfileSave = (e) => {
     e.preventDefault();
@@ -50,6 +64,28 @@ export const DashboardPage = () => {
     logout();
     navigate('/login');
   };
+
+  if (!user) {
+    return (
+      <div className="max-w-md mx-auto px-4 py-20 text-center space-y-4">
+        <div className="w-16 h-16 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center mx-auto">
+          <User className="w-8 h-8" />
+        </div>
+        <h2 className="text-xl font-bold text-gray-900">Please Sign In</h2>
+        <p className="text-xs text-gray-500 max-w-sm mx-auto">
+          Sign in to your customer account to view your past orders, active shipments, and saved details.
+        </p>
+        <div className="pt-2">
+          <Link
+            to="/login"
+            className="inline-block px-6 py-2.5 bg-black text-white text-xs font-bold uppercase tracking-wider rounded-lg hover:bg-gray-800 transition-colors shadow-sm"
+          >
+            Sign In to Account
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">

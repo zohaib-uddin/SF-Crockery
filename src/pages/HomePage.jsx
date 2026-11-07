@@ -10,6 +10,8 @@ import { useStore } from '../store/useStore.ts';
 
 export const HomePage = () => {
   const {
+    products,
+    fetchCatalog,
     searchQuery,
     selectedCategory,
     selectedBrand,
@@ -22,9 +24,13 @@ export const HomePage = () => {
 
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
-  // Compute filtered & sorted products from dummyData
+  useEffect(() => {
+    fetchCatalog();
+  }, [fetchCatalog]);
+
+  // Compute filtered & sorted products from database catalog
   const filteredProducts = useMemo(() => {
-    return PRODUCTS.filter((item) => {
+    return (products || []).filter((item) => {
       // 1. Search Query filter
       if (searchQuery && searchQuery.trim() !== '') {
         const q = searchQuery.toLowerCase().trim();

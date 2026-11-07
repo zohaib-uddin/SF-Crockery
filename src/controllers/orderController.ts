@@ -1,4 +1,5 @@
-import { Response } from 'express';
+import { Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
 import { pool } from '../config/db.ts';
 import { AuthenticatedRequest } from '../types/auth.ts';
 import { clearUserFallbackCart } from './cartController.ts';
@@ -609,3 +610,167 @@ export const updateOrderStatus = async (req: AuthenticatedRequest, res: Response
     });
   }
 };
+
+/**
+ * POST /api/orders
+ * Public / Authenticated: Direct order placement from storefront checkout.
+ * Inserts directly into orders and order_items and updates product stock in database.
+ */
+export const createDirectOrder = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { items, shippingAddress, paymentMethod, notes, couponCode } = req.body;
+
+    if (!items || !Array.isArray(items) || items.length === 0) {
+      res.status(400).json({ success: false, message: 'Cart items are required to place an order.' });
+      return;
+    }
+
+    if (!shippingAddress || !shippingAddress.fullName || !shippingAddress.address || !shippingAddress.city) {
+      res.status(400).json({ success: false, message: 'Complete shipping address is required.' });
+      return;
+    }
+
+    // Try extracting user identity from Bearer token if provided
+    let userId = 'guest';
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      try {
+        const token = authHeader.split(' ')[1];
+        const secret = process.env.JWT_SECRET || 'change_this_to_a_super_secret_key_in_production';
+        const decoded = jwt.verify(token, secret) as any;
+        if (decoded?.id) userId = String(decoded.id);
+      } catch (_) {}
+    }
+    if (userId === 'guest' && shippingAddress.email) {
+      userId = shippingAddress.email;
+    }
+
+    // Calculate subtotal
+    const subtotal = items.reduce((acc: number, item: any) => {
+      const p = Number(item.price || item.discountedPrice || (item.product?.discountedPrice || 0));
+      const q = Number(item.quantity || 1);
+      return acc + p * q;
+    }, 0);
+
+    const shippingFee = subtotal >= 5000 || subtotal === 0 ? 0 : 250;
+    const totalAmount = subtotal + shippingFee;
+    const orderNumber = `SMC-${Math.floor(10000 + Math.random() * 90000)}`;
+
+    if (!isDbPlaceholder()) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+
+        const insertOrderQuery = `
+          INSERT INTO orders (
+            order_number, user_id, status, subtotal, discount_amount, coupon_code,
+            shipping_fee, total_amount, shipping_address, payment_method, payment_status, notes
+          ) VALUES (
+            $1, $2, 'processing', $3, 0.00, $4, $5, $6, $7, $8, 'Pending', $9
+          ) RETURNING *
+        `;
+
+        const orderRes = await client.query(insertOrderQuery, [
+          orderNumber,
+          userId,
+          subtotal,
+          couponCode || null,
+          shippingFee,
+          totalAmount,
+          JSON.stringify(shippingAddress),
+          paymentMethod || 'Cash on Delivery',
+          notes || null,
+        ]);
+
+        const createdOrder = orderRes.rows[0];
+        const insertedItems: any[] = [];
+
+        for (const item of items) {
+          const rawId = item.productId || item.product_id || (item.product?.id ? item.product.id : null);
+          const parsedId = rawId ? parseInt(String(rawId), 10) : null;
+          const prodName = item.name || item.title || item.product?.title || item.product?.name || 'Crockery Item';
+          const prodImage = item.image || item.imageUrl || item.product?.imageUrl || item.product?.image || null;
+          const qty = Number(item.quantity || 1);
+          const price = Number(item.price || item.discountedPrice || (item.product?.discountedPrice || 0));
+
+          const itemRes = await client.query(
+            `INSERT INTO order_items (order_id, product_id, product_name, product_image, quantity, price)
+             VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+            [createdOrder.id, isNaN(parsedId as any) ? null : parsedId, prodName, prodImage, qty, price]
+          );
+          insertedItems.push(itemRes.rows[0]);
+
+          // Deduct stock if valid product_id
+          if (parsedId && !isNaN(parsedId)) {
+            await client.query(
+              'UPDATE products SET stock_quantity = GREATEST(0, stock_quantity - $1), updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+              [qty, parsedId]
+            ).catch(() => {});
+          }
+        }
+
+        await client.query('COMMIT');
+
+        createdOrder.items = insertedItems;
+        try {
+          if (typeof createdOrder.shipping_address === 'string') {
+            createdOrder.shipping_address = JSON.parse(createdOrder.shipping_address);
+          }
+        } catch (_) {}
+
+        res.status(201).json({
+          success: true,
+          message: 'Order placed successfully! Saved to database.',
+          data: createdOrder,
+        });
+      } catch (err: any) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    } else {
+      // In-memory fallback
+      const newOrder: Order = {
+        id: nextOrderId++,
+        order_number: orderNumber,
+        user_id: userId,
+        status: 'processing',
+        subtotal,
+        discount_amount: 0,
+        coupon_code: couponCode || null,
+        shipping_fee: shippingFee,
+        total_amount: totalAmount,
+        shipping_address: shippingAddress,
+        payment_method: paymentMethod || 'Cash on Delivery',
+        payment_status: 'Pending',
+        tracking_id: null,
+        notes: notes || null,
+        items: items.map((it: any, idx: number) => ({
+          id: nextOrderItemId++,
+          order_id: nextOrderId,
+          product_id: it.productId || it.product_id || (it.product?.id ? parseInt(it.product.id, 10) : idx + 1),
+          product_name: it.name || it.title || it.product?.title || it.product?.name || 'Crockery Item',
+          product_image: it.image || it.imageUrl || it.product?.imageUrl || null,
+          quantity: it.quantity || 1,
+          price: it.price || it.discountedPrice || (it.product?.discountedPrice || 0),
+          created_at: new Date().toISOString(),
+        })),
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      fallbackOrders.unshift(newOrder);
+
+      res.status(201).json({
+        success: true,
+        message: 'Order placed successfully!',
+        data: newOrder,
+      });
+    }
+  } catch (error: any) {
+    console.error('❌ Error creating direct order:', error);
+    res.status(500).json({ success: false, message: 'Failed to place order.' });
+  }
+};
+

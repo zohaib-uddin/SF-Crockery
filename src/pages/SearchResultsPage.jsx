@@ -36,17 +36,26 @@ export const SearchResultsPage = () => {
     setSearchParams(inputVal.trim() ? { q: inputVal.trim() } : {});
   };
 
+  const { products, fetchCatalog } = useStore();
+
+  useEffect(() => {
+    if (!products || products.length === 0) {
+      fetchCatalog();
+    }
+  }, [fetchCatalog, products]);
+
   const matchingProducts = useMemo(() => {
-    if (!debouncedQuery.trim()) return PRODUCTS;
+    const list = products && products.length > 0 ? products : PRODUCTS;
+    if (!debouncedQuery.trim()) return list;
     const q = debouncedQuery.toLowerCase().trim();
-    return PRODUCTS.filter((item) => {
+    return list.filter((item) => {
       const matchTitle = (item.title || item.name || '').toLowerCase().includes(q);
       const matchCat = (item.category || '').toLowerCase().includes(q);
       const matchDesc = (item.description || '').toLowerCase().includes(q);
       const matchBrand = (item.brand || '').toLowerCase().includes(q);
       return matchTitle || matchCat || matchDesc || matchBrand;
     });
-  }, [debouncedQuery]);
+  }, [debouncedQuery, products]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">

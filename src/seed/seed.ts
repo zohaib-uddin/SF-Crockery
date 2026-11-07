@@ -559,15 +559,39 @@ export async function seedDatabase() {
     }
     console.log(`   ✅ Seeded ${insertedProductIds.length} crockery products.`);
 
-    // 5. Seed Users
+    // 5. Seed Users & Profiles
     console.log('👤 Step 4: Seeding Admin & Customer Accounts...');
     const hashedAdminPassword = await bcrypt.hash('admin123', 10);
     const hashedCustomerPassword = await bcrypt.hash('customer123', 10);
+
+    // Ensure public.profiles table exists
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.profiles (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        full_name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        phone TEXT,
+        role TEXT DEFAULT 'customer',
+        avatar_url TEXT,
+        password TEXT NOT NULL DEFAULT '',
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
 
     const usersData = [
       {
         name: 'SM Crockery Administrator',
         email: 'admin@smcrockery.pk',
+        password: hashedAdminPassword,
+        role: 'admin',
+        phone: '+92 305 7157770',
+        address: 'Dhedhi Business Avenue, SITE Area',
+        city: 'Karachi',
+      },
+      {
+        name: 'SM Crockery Administrator',
+        email: 'admin@smcrockery.com',
         password: hashedAdminPassword,
         role: 'admin',
         phone: '+92 305 7157770',
@@ -596,6 +620,7 @@ export async function seedDatabase() {
 
     const userIds: number[] = [];
     for (const u of usersData) {
+      // 1. Insert into users table
       const res = await client.query(
         `INSERT INTO users (name, email, password, role, phone, address, city)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -610,8 +635,21 @@ export async function seedDatabase() {
         [u.name, u.email, u.password, u.role, u.phone, u.address, u.city]
       );
       userIds.push(res.rows[0].id);
+
+      // 2. Insert into public.profiles table
+      await client.query(
+        `INSERT INTO public.profiles (full_name, email, password, role, phone)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (email) DO UPDATE
+         SET full_name = EXCLUDED.full_name,
+             password = EXCLUDED.password,
+             role = EXCLUDED.role,
+             phone = EXCLUDED.phone,
+             updated_at = CURRENT_TIMESTAMP`,
+        [u.name, u.email.toLowerCase(), u.password, u.role, u.phone]
+      );
     }
-    console.log(`   ✅ Seeded ${userIds.length} test user accounts (Admin: admin@smcrockery.pk / admin123).`);
+    console.log(`   ✅ Seeded test accounts in both users and profiles (Admin: admin@smcrockery.pk / admin123).`);
 
     // 6. Seed Sample Orders and Cart Items
     console.log('📦 Step 5: Seeding Sample Orders and Cart Items...');

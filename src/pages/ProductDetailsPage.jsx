@@ -23,9 +23,58 @@ import { ProductCard } from '../components/ProductCard.jsx';
 export const ProductDetailsPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { addToCart, setCartOpen } = useStore();
+  const { addToCart, setCartOpen, products, fetchCatalog } = useStore();
 
-  const product = PRODUCTS.find((p) => p.id === id) || PRODUCTS[0];
+  const [dbProduct, setDbProduct] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!products || products.length === 0) {
+      fetchCatalog();
+    }
+  }, [fetchCatalog, products]);
+
+  useEffect(() => {
+    const found = products?.find((p) => String(p.id) === String(id) || p.slug === id);
+    if (found) {
+      setDbProduct(found);
+    } else if (id) {
+      setLoading(true);
+      fetch(`/api/products/${id}`)
+        .then((r) => r.json())
+        .then((res) => {
+          if (res?.success && res?.data) {
+            const p = res.data;
+            const price = Number(p.price || 0);
+            const comparePrice = p.compare_price ? Number(p.compare_price) : price;
+            const firstImage = Array.isArray(p.images) && p.images.length > 0 ? p.images[0] : '/src/assets/images/crockery_ceramic_dinner_set_1793533081090.jpg';
+            setDbProduct({
+              id: String(p.id),
+              name: p.name,
+              title: p.name,
+              slug: p.slug,
+              price,
+              discountedPrice: price,
+              originalPrice: comparePrice,
+              discountPercent: comparePrice > price ? Math.round(((comparePrice - price) / comparePrice) * 100) : 0,
+              category: p.category_name || 'Kitchen & Dining',
+              imageUrl: firstImage,
+              images: Array.isArray(p.images) ? p.images : [firstImage],
+              description: p.description || p.short_description || '',
+              material: p.material || '',
+              stockQuantity: Number(p.stock_quantity || 0),
+              rating: Number(p.rating || 4.9),
+              ratingCount: Number(p.reviews_count || 42),
+              isSoldOut: Number(p.stock_quantity || 0) <= 0,
+            });
+          }
+        })
+        .catch(() => {})
+        .finally(() => setLoading(false));
+    }
+  }, [id, products]);
+
+  const product = dbProduct || products?.find((p) => String(p.id) === String(id) || p.slug === id) || PRODUCTS[0];
 
   const [selectedImage, setSelectedImage] = useState(product?.imageUrl || product?.image);
   const [quantity, setQuantity] = useState(1);

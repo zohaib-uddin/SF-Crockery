@@ -8,21 +8,58 @@ export const LoginPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
   const { login, user, logout } = useStore();
   const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    login({
-      name: email.split('@')[0] || 'Customer',
-      email: email || 'customer@smcrockery.pk',
-      phone: '+92 300 1234567'
-    });
-    setSuccess(true);
-    setTimeout(() => {
-      navigate('/');
-    }, 1200);
+    if (!email.trim() || !password) {
+      setError('Please provide both email and password.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+      });
+
+      const data = await response.json();
+
+      if (data.success && data.user) {
+        const userObj = {
+          name: data.user.fullName || data.user.full_name || data.user.name || 'Customer',
+          email: data.user.email,
+          phone: data.user.phone || '+92 300 1234567',
+          role: data.user.role || 'customer',
+          id: data.user.id,
+        };
+
+        if (data.token) {
+          localStorage.setItem('customer_token', data.token);
+          localStorage.setItem('customer_user', JSON.stringify(userObj));
+        }
+
+        login(userObj);
+        setSuccess(true);
+        setTimeout(() => {
+          navigate('/');
+        }, 1200);
+      } else {
+        setError(data.message || 'Invalid email or password.');
+      }
+    } catch (err) {
+      setError('Unable to reach server. Please check your network connection.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if (user && !success) {
@@ -72,6 +109,12 @@ export const LoginPage = () => {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
+            {error && (
+              <div className="p-3 bg-red-50 text-red-600 border border-red-200 rounded-lg text-xs font-semibold">
+                {error}
+              </div>
+            )}
+
             {/* Email Field with clean top label */}
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">

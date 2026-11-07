@@ -12,26 +12,67 @@ export const SignupPage = () => {
     confirmPassword: '',
   });
   const [success, setSuccess] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const { login } = useStore();
   const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (formData.password !== formData.confirmPassword) {
       setError('Passwords do not match. Please verify your password.');
       return;
     }
+
+    if (formData.password.length < 6) {
+      setError('Password must be at least 6 characters long.');
+      return;
+    }
+
     setError(null);
-    login({
-      name: formData.fullName || 'New Customer',
-      email: formData.email,
-      phone: '+92 300 0000000',
-    });
-    setSuccess(true);
-    setTimeout(() => {
-      navigate('/');
-    }, 1400);
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: formData.fullName.trim(),
+          email: formData.email.trim().toLowerCase(),
+          password: formData.password,
+          phone: '+92 300 0000000',
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success && data.user) {
+        const userObj = {
+          name: data.user.fullName || data.user.full_name || formData.fullName.trim(),
+          email: data.user.email,
+          phone: data.user.phone || '+92 300 0000000',
+          role: data.user.role || 'customer',
+          id: data.user.id,
+        };
+
+        if (data.token) {
+          localStorage.setItem('customer_token', data.token);
+          localStorage.setItem('customer_user', JSON.stringify(userObj));
+        }
+
+        login(userObj);
+        setSuccess(true);
+        setTimeout(() => {
+          navigate('/');
+        }, 1400);
+      } else {
+        setError(data.message || 'Failed to create account.');
+      }
+    } catch (err) {
+      setError('Unable to reach server. Please check your network connection.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

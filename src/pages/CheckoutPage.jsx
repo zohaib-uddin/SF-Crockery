@@ -23,12 +23,12 @@ export const CheckoutPage = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [confirmedOrder, setConfirmedOrder] = useState(null);
 
-  // Shipping Form State
+  // Shipping Form State (Empty by default unless authenticated customer)
   const [shippingData, setShippingData] = useState({
-    fullName: user?.name || 'Zohaib Uddin',
-    phone: user?.phone || '+92 305 7157770',
-    email: user?.email || 'zohaibuddin3768@gmail.com',
-    address: user?.address || 'Dhedhi Business Avenue, SITE Area',
+    fullName: user?.name || '',
+    phone: user?.phone || '',
+    email: user?.email || '',
+    address: user?.address || '',
     city: user?.city || 'Karachi',
     postalCode: '75700',
     province: 'Sindh',
@@ -49,8 +49,8 @@ export const CheckoutPage = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handlePlaceOrder = () => {
-    const order = placeOrder(shippingData, paymentMethod);
+  const handlePlaceOrder = async () => {
+    const order = await placeOrder(shippingData, paymentMethod);
     setConfirmedOrder(order);
     setCurrentStep(4); // Advance to Confirmation
     window.scrollTo({ top: 0, behavior: 'smooth' });

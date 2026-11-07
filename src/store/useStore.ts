@@ -41,6 +41,13 @@ export interface ToastNotification {
 }
 
 interface StoreState {
+  // Catalog Products & Categories (Fetched from Neon DB / API)
+  products: Product[];
+  categories: any[];
+  isCatalogLoading: boolean;
+  fetchCatalog: () => Promise<void>;
+  fetchUserOrders: () => Promise<void>;
+
   // Cart
   cart: CartItem[];
   isCartOpen: boolean;
@@ -91,11 +98,92 @@ interface StoreState {
 }
 
 export const useStore = create<StoreState>((set, get) => ({
-  // Cart Initial State
-  cart: [
-    { product: PRODUCTS[0], quantity: 1 },
-    { product: PRODUCTS[1], quantity: 2 },
-  ],
+  // Catalog Products & Categories (Fetched from Neon DB / API)
+  products: PRODUCTS,
+  categories: [],
+  isCatalogLoading: false,
+
+  fetchCatalog: async () => {
+    try {
+      set({ isCatalogLoading: true });
+      const [prodRes, catRes] = await Promise.all([
+        fetch('/api/products?limit=100').then((r) => r.json()).catch(() => null),
+        fetch('/api/categories').then((r) => r.json()).catch(() => null),
+      ]);
+
+      if (prodRes?.success && Array.isArray(prodRes?.data?.products) && prodRes.data.products.length > 0) {
+        const mappedProducts: Product[] = prodRes.data.products.map((p: any) => {
+          const price = Number(p.price || 0);
+          const comparePrice = p.compare_price ? Number(p.compare_price) : price;
+          const discountPercent = comparePrice > price ? Math.round(((comparePrice - price) / comparePrice) * 100) : 0;
+          const firstImage = Array.isArray(p.images) && p.images.length > 0 ? p.images[0] : '/src/assets/images/crockery_ceramic_dinner_set_1793533081090.jpg';
+
+          return {
+            id: String(p.id),
+            name: p.name,
+            title: p.name,
+            slug: p.slug,
+            price,
+            discountedPrice: price,
+            originalPrice: comparePrice,
+            discountPercent,
+            category: p.category_name || 'Kitchen & Dining',
+            categoryId: String(p.category_id || '1'),
+            brand: 'SM Crockery',
+            imageUrl: firstImage,
+            images: Array.isArray(p.images) ? p.images : [firstImage],
+            description: p.description || p.short_description || '',
+            material: p.material || '',
+            stockQuantity: Number(p.stock_quantity || 0),
+            rating: Number(p.rating || 4.9),
+            ratingCount: Number(p.reviews_count || 42),
+            soldCount: 120,
+            isFeatured: Boolean(p.is_featured),
+            isBestseller: Boolean(p.is_bestseller),
+            isSoldOut: Number(p.stock_quantity || 0) <= 0,
+          };
+        });
+
+        set({ products: mappedProducts });
+      }
+
+      if (catRes?.success && Array.isArray(catRes?.data)) {
+        set({ categories: catRes.data });
+      }
+    } catch (err) {
+      console.warn('Note on catalog fetch:', err);
+    } finally {
+      set({ isCatalogLoading: false });
+    }
+  },
+
+  fetchUserOrders: async () => {
+    try {
+      const token = localStorage.getItem('customer_token');
+      if (!token) return;
+      const res = await fetch('/api/orders', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data?.success && Array.isArray(data?.data)) {
+        const mappedOrders: Order[] = data.data.map((o: any) => ({
+          id: o.order_number || String(o.id),
+          date: o.created_at ? new Date(o.created_at).toLocaleDateString() : 'Recent',
+          status: o.status === 'delivered' ? 'Delivered' : o.status === 'shipped' ? 'Shipped' : 'Processing',
+          items: [],
+          subtotal: parseFloat(o.subtotal || o.total_amount),
+          shipping: parseFloat(o.shipping_fee || 0),
+          total: parseFloat(o.total_amount),
+          shippingAddress: typeof o.shipping_address === 'string' ? JSON.parse(o.shipping_address) : (o.shipping_address || {}),
+          paymentMethod: o.payment_method || 'Cash on Delivery',
+        }));
+        set({ orders: mappedOrders });
+      }
+    } catch (_) {}
+  },
+
+  // Cart Initial State: Clean empty cart by default (no dummy items)
+  cart: [],
   isCartOpen: false,
 
   addToCart: (product, quantity = 1) => {
@@ -164,7 +252,7 @@ export const useStore = create<StoreState>((set, get) => ({
   setSelectedCategory: (categoryId) => set({ selectedCategory: categoryId }),
   selectedBrand: 'all',
   setSelectedBrand: (brand) => set({ selectedBrand: brand }),
-  priceRange: [1200, 2000],
+  priceRange: [1200, 20000],
   setPriceRange: (range) => set({ priceRange: range }),
   sortOption: 'featured',
   setSortOption: (option) => set({ sortOption: option }),
@@ -176,7 +264,7 @@ export const useStore = create<StoreState>((set, get) => ({
       searchQuery: '',
       selectedCategory: 'all',
       selectedBrand: 'all',
-      priceRange: [1200, 2000],
+      priceRange: [1200, 20000],
       sortOption: 'featured',
     }),
 
@@ -184,66 +272,39 @@ export const useStore = create<StoreState>((set, get) => ({
   quickViewProduct: null,
   setQuickViewProduct: (product) => set({ quickViewProduct: product }),
 
-  // User Auth & Seed Orders
-  user: {
-    name: 'Zohaib Uddin',
-    email: 'zohaibuddin3768@gmail.com',
-    phone: '+92 305 7157770',
-    address: 'Dhedhi Business Avenue, SITE Area',
-    city: 'Karachi',
-  },
-  login: (userData) => set({ user: userData }),
-  logout: () => set({ user: null }),
-  updateUserProfile: (profile) =>
-    set((state) => ({
-      user: state.user ? { ...state.user, ...profile } : null,
-    })),
+  // User Auth: Initialize strictly from real stored session, NO HARDCODED DUMMY USER
+  user: (() => {
+    try {
+      const token = localStorage.getItem('customer_token');
+      const stored = localStorage.getItem('customer_user');
+      if (token && stored) {
+        return JSON.parse(stored);
+      }
+    } catch {}
+    return null;
+  })(),
 
-  orders: [
-    {
-      id: 'SMC-84912',
-      date: 'Oct 28, 2026',
-      status: 'Delivered',
-      items: [
-        { product: PRODUCTS[0], quantity: 1 },
-        { product: PRODUCTS[2], quantity: 1 },
-      ],
-      subtotal: 2598,
-      shipping: 250,
-      total: 2848,
-      shippingAddress: {
-        fullName: 'Zohaib Uddin',
-        email: 'zohaibuddin3768@gmail.com',
-        phone: '+92 305 7157770',
-        address: 'Dhedhi Business Avenue, SITE Area',
-        city: 'Karachi',
-        postalCode: '75700',
-        province: 'Sindh',
-      },
-      paymentMethod: 'Cash on Delivery',
-    },
-    {
-      id: 'SMC-91045',
-      date: 'Yesterday',
-      status: 'Processing',
-      items: [
-        { product: PRODUCTS[1], quantity: 2 },
-      ],
-      subtotal: 2598,
-      shipping: 250,
-      total: 2848,
-      shippingAddress: {
-        fullName: 'Zohaib Uddin',
-        email: 'zohaibuddin3768@gmail.com',
-        phone: '+92 305 7157770',
-        address: 'Dhedhi Business Avenue, SITE Area',
-        city: 'Karachi',
-        postalCode: '75700',
-        province: 'Sindh',
-      },
-      paymentMethod: 'Cash on Delivery',
-    },
-  ],
+  login: (userData) => set({ user: userData }),
+
+  logout: () => {
+    localStorage.removeItem('customer_token');
+    localStorage.removeItem('customer_user');
+    sessionStorage.removeItem('customer_token');
+    sessionStorage.removeItem('customer_user');
+    set({ user: null, orders: [], cart: [], wishlist: [] });
+  },
+
+  updateUserProfile: (profile) =>
+    set((state) => {
+      const updated = state.user ? { ...state.user, ...profile } : null;
+      if (updated) {
+        localStorage.setItem('customer_user', JSON.stringify(updated));
+      }
+      return { user: updated };
+    }),
+
+  // Real Orders List: Empty by default
+  orders: [],
 
   placeOrder: (shippingDetails, paymentMethod = 'Cash on Delivery') => {
     const state = get();
@@ -264,6 +325,31 @@ export const useStore = create<StoreState>((set, get) => ({
       paymentMethod,
     };
 
+    // Save directly to Neon database via backend API
+    try {
+      const token = localStorage.getItem('customer_token');
+      fetch('/api/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          items: state.cart.map((c) => ({
+            productId: c.product.id,
+            name: c.product.title || c.product.name,
+            price: c.product.discountedPrice,
+            quantity: c.quantity,
+            image: c.product.imageUrl || (c.product as any).images?.[0] || '',
+          })),
+          shippingAddress: shippingDetails,
+          paymentMethod,
+        }),
+      }).catch((err) => console.error('Order save error:', err));
+    } catch (err) {
+      console.error('Order network error:', err);
+    }
+
     set((s) => ({
       orders: [newOrder, ...s.orders],
       cart: [],
@@ -272,8 +358,8 @@ export const useStore = create<StoreState>((set, get) => ({
     return newOrder;
   },
 
-  // Wishlist
-  wishlist: [PRODUCTS[2], PRODUCTS[3]],
+  // Wishlist: Clean empty wishlist by default (no dummy items)
+  wishlist: [],
   toggleWishlist: (product) => {
     set((state) => {
       const exists = state.wishlist.some((p) => p.id === product.id);
