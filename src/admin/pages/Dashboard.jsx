@@ -127,7 +127,7 @@ export const Dashboard = () => {
             Dashboard Overview
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Real-time performance summary and analytics for SM Crockery store.
+            Real-time performance summary and analytics for SF Crockery store.
           </p>
         </div>
 

@@ -4,12 +4,12 @@ const options: swaggerJSDoc.Options = {
   definition: {
     openapi: '3.0.0',
     info: {
-      title: 'SM Crockery API',
+      title: 'SF Crockery API',
       version: '1.0.0',
       description:
-        'Official RESTful Backend API for SM Crockery — an enterprise e-commerce platform specializing in luxury bone china dinner sets, ceramic tableware, cookware, and dining essentials.',
+        'Official RESTful Backend API for SF Crockery — an enterprise e-commerce platform specializing in luxury bone china dinner sets, ceramic tableware, cookware, and dining essentials.',
       contact: {
-        name: 'SM Crockery Engineering Team',
+        name: 'SF Crockery Engineering Team',
         email: 'support@smcrockery.com',
       },
     },

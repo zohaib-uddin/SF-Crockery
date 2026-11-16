@@ -259,7 +259,7 @@ export const replyAdminMessage = async (
 
     let customerEmail = '';
     let customerName = 'Valued Customer';
-    let originalSubject = 'Your Inquiry with SM Crockery';
+    let originalSubject = 'Your Inquiry with SF Crockery';
 
     if (!isDbPlaceholder()) {
       const msgRes = await pool.query('SELECT name, email, subject FROM public.messages WHERE id = $1', [messageId]);

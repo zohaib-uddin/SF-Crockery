@@ -1,6 +1,6 @@
 /**
  * Utility functions for currency formatting and discount calculation
- * SM Crockery e-commerce application
+ * SF Crockery e-commerce application
  */
 
 export const formatPrice = (amount: number): string => {

@@ -193,7 +193,7 @@ export const OrderList = ({ defaultStatus = '' }) => {
     const orderNum = order.orderNumber || order.order_number || order.id;
     const status = (order.status || 'pending').toLowerCase();
 
-    let msg = `Hello ${custName}, regarding your SM Crockery order #${orderNum}: `;
+    let msg = `Hello ${custName}, regarding your SF Crockery order #${orderNum}: `;
     if (status === 'delivered') {
       msg += `Your parcel has been successfully delivered! We hope you love your dining pieces. Please let us know if you need anything else.`;
     } else if (status === 'shipped') {

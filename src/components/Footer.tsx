@@ -26,7 +26,7 @@ export const Footer: React.FC = () => {
           <h2 className="text-base font-bold text-gray-900 mb-1.5">Kitchen & Dining:</h2>
           <div className="text-xs text-gray-600 leading-relaxed space-y-1.5">
             <p>
-              <strong>SM Crockery</strong> brings premium tableware, dinner sets, glassware, and kitchen organizers across Pakistan with safe packaging and reliable delivery.
+              <strong>SF Crockery</strong> brings premium tableware, dinner sets, glassware, and kitchen organizers across Pakistan with safe packaging and reliable delivery.
             </p>
             {seoExpanded && (
               <p>
@@ -56,7 +56,7 @@ export const Footer: React.FC = () => {
             {/* Social Links: Facebook, Instagram, TikTok */}
             <div className="flex items-center gap-2.5 pt-1 text-gray-800">
               <a
-                href="https://facebook.com"
+                href="https://www.facebook.com/share/18e3L87hDX"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
@@ -67,7 +67,7 @@ export const Footer: React.FC = () => {
                 </svg>
               </a>
               <a
-                href="https://instagram.com"
+                href="https://www.instagram.com/fakharkhan2026"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
@@ -78,7 +78,7 @@ export const Footer: React.FC = () => {
                 </svg>
               </a>
               <a
-                href="https://tiktok.com"
+                href="https://www.tiktok.com/@sf.hub.com"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="TikTok"
@@ -160,11 +160,11 @@ export const Footer: React.FC = () => {
       <div className="bg-black text-white text-xs py-3.5 px-3 sm:px-5">
         <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
           <p className="text-gray-400">
-            © 2026 SM Crockery. All Rights Reserved
+            © 2026 SF Crockery. All Rights Reserved
           </p>
           <p className="text-gray-400 flex items-center gap-1.5 justify-center">
             <span>Powered By:</span>
-            <strong className="text-white font-semibold">smmart</strong>
+            <strong className="text-white font-semibold">sfmart</strong>
           </p>
         </div>
       </div>

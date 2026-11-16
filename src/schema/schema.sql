@@ -1,5 +1,5 @@
 -- ==============================================================================
--- SM CROCKERY - NEON POSTGRESQL DATABASE SCHEMA & MIGRATION SCRIPT
+-- SF Crockery - NEON POSTGRESQL DATABASE SCHEMA & MIGRATION SCRIPT
 -- ==============================================================================
 
 -- 1. Enable UUID Extension (Optional, if needed for UUIDs)
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS categories (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- 3. Create or Adapt Products Table for SM Crockery
+-- 3. Create or Adapt Products Table for SF Crockery
 CREATE TABLE IF NOT EXISTS products (
   id SERIAL PRIMARY KEY,
   name VARCHAR(255) NOT NULL,

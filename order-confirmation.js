@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * SM CROCKERY - GOOGLE APPS SCRIPT: ORDER CONFIRMATION EMAIL SERVICE (v2)
+ * SF Crockery - GOOGLE APPS SCRIPT: ORDER CONFIRMATION EMAIL SERVICE (v2)
  * ============================================================================
  * 
  * Yeh script Order Placed hone par instant itemized invoice emails bhejane ke liye hai.
@@ -83,7 +83,7 @@ function testSendOrderConfirmationEmail() {
 function doGet(e) {
   return ContentService.createTextOutput(JSON.stringify({
     status: "ok",
-    service: "SM Crockery Order Confirmation Email Service",
+    service: "SF Crockery Order Confirmation Email Service",
     testEmailConfigured: "zohaibuddin127@gmail.com",
     timestamp: new Date().toISOString()
   })).setMimeType(ContentService.MimeType.JSON);
@@ -152,20 +152,20 @@ function executeSendOrderConfirmation(data) {
     var recipient = data.to;
     var order = data.order || {};
     var orderNumber = order.orderNumber || order.order_number || order.id || ("SMC-" + Math.floor(100000 + Math.random() * 900000));
-    var subject = data.subject || ("Order Confirmed! #" + orderNumber + " - SM Crockery");
+    var subject = data.subject || ("Order Confirmed! #" + orderNumber + " - SF Crockery");
 
     var htmlBody = data.html || generateOrderConfirmationHtml(order, orderNumber);
-    var plainBody = "SM Crockery - Order Confirmed!\n\n" +
+    var plainBody = "SF Crockery - Order Confirmed!\n\n" +
       "Order Number: #" + orderNumber + "\n" +
       "Total Amount: Rs. " + (order.total_amount || order.totalAmount || order.total || 0) + "\n\n" +
-      "Thank you for shopping with SM Crockery. Your items are being packed.\n" +
+      "Thank you for shopping with SF Crockery. Your items are being packed.\n" +
       "WhatsApp Support: +92 305 7157770\n\n" +
-      "SM Crockery Pakistan";
+      "SF Crockery Pakistan";
 
     try {
       GmailApp.sendEmail(recipient, subject, plainBody, {
         htmlBody: htmlBody,
-        name: "SM Crockery"
+        name: "SF Crockery"
       });
     } catch (gmailErr) {
       MailApp.sendEmail({
@@ -173,7 +173,7 @@ function executeSendOrderConfirmation(data) {
         subject: subject,
         body: plainBody,
         htmlBody: htmlBody,
-        name: "SM Crockery"
+        name: "SF Crockery"
       });
     }
 
@@ -245,7 +245,7 @@ function generateOrderConfirmationHtml(order, orderNumber) {
       '.footer{background:#f8fafc;padding:20px 30px;text-align:center;font-size:12px;color:#94a3b8;border-top:1px solid #f1f5f9;line-height:1.6;}' +
     '</style></head><body>' +
     '<div class="wrapper"><div class="card">' +
-      '<div class="header"><div style="display:flex;justify-content:space-between;align-items:center;"><span class="brand">SM Crockery</span><span style="font-family:monospace;font-size:13px;color:#64748b;font-weight:700;">#' + escapeHtml(orderNumber) + '</span></div></div>' +
+      '<div class="header"><div style="display:flex;justify-content:space-between;align-items:center;"><span class="brand">SF Crockery</span><span style="font-family:monospace;font-size:13px;color:#64748b;font-weight:700;">#' + escapeHtml(orderNumber) + '</span></div></div>' +
       '<div class="content">' +
         '<div class="badge">&#10003; Order Confirmed &bull; Preparing Shipment</div>' +
         '<div style="font-size:18px;font-weight:800;color:#0f172a;margin-bottom:6px;">Thank You, ' + escapeHtml(customerName) + '!</div>' +
@@ -267,7 +267,7 @@ function generateOrderConfirmationHtml(order, orderNumber) {
           '<strong>Courier:</strong> 2 &ndash; 4 Working Days (TCS / Trax Express)' +
         '</div>' +
       '</div>' +
-      '<div class="footer">WhatsApp Helpline: <strong>+92 305 7157770</strong><br>&copy; ' + year + ' SM Crockery Pakistan. Delivering elegance nationwide.</div>' +
+      '<div class="footer">WhatsApp Helpline: <strong>+92 305 7157770</strong><br>&copy; ' + year + ' SF Crockery Pakistan. Delivering elegance nationwide.</div>' +
     '</div></div></body></html>';
 }
 

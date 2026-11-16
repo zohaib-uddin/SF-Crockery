@@ -76,7 +76,7 @@ export const ProductDetailsPage = () => {
               images: Array.isArray(p.images) && p.images.length > 0 ? p.images : [firstImage],
               description: p.description || p.short_description || '',
               short_description: p.short_description || '',
-              brand: p.brand || 'SM Crockery',
+              brand: p.brand || 'SF Crockery',
               origin: p.origin || 'Imported',
               dishwasher_safe: p.dishwasher_safe !== undefined ? Boolean(p.dishwasher_safe) : true,
               microwave_safe: p.microwave_safe !== undefined ? Boolean(p.microwave_safe) : true,
@@ -698,7 +698,7 @@ export const ProductDetailsPage = () => {
             <div className="space-y-5 text-xs sm:text-sm text-gray-700 leading-relaxed max-w-4xl">
               <h3 className="text-base font-bold text-gray-950">Product Overview</h3>
               <p className="whitespace-pre-wrap">
-                {product.description || product.short_description || "Tableware and dining piece from SM Crockery."}
+                {product.description || product.short_description || "Tableware and dining piece from SF Crockery."}
               </p>
 
               {Array.isArray(product.key_highlights) && product.key_highlights.length > 0 && (
@@ -721,7 +721,7 @@ export const ProductDetailsPage = () => {
                 <tbody className="divide-y divide-gray-200">
                   <tr className="bg-gray-50">
                     <td className="px-4 py-2.5 font-bold text-gray-700 w-1/3">Brand</td>
-                    <td className="px-4 py-2.5 text-gray-900">{product.brand || 'SM Crockery'}</td>
+                    <td className="px-4 py-2.5 text-gray-900">{product.brand || 'SF Crockery'}</td>
                   </tr>
                   <tr>
                     <td className="px-4 py-2.5 font-bold text-gray-700">Category</td>

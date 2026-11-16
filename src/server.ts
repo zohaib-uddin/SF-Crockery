@@ -101,7 +101,7 @@ app.use('/api', generalLimiter);
 
 // 6. Interactive Swagger API Documentation UI (/api-docs)
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
-  customSiteTitle: 'SM Crockery - API Documentation',
+  customSiteTitle: 'SF Crockery - API Documentation',
   customCss: '.swagger-ui .topbar { display: none }',
 }));
 
@@ -114,7 +114,7 @@ initAuthSchema().catch((err) => {
 app.get('/api/health', (req: Request, res: Response) => {
   res.status(200).json({
     status: 'OK',
-    message: 'SM Crockery API is running',
+    message: 'SF Crockery API is running',
     timestamp: new Date().toISOString(),
   });
 });
@@ -238,7 +238,7 @@ async function startServer() {
   }
 
   const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`🌐 SM Crockery Server running at http://localhost:${PORT}`);
+    console.log(`🌐 SF Crockery Server running at http://localhost:${PORT}`);
     console.log(`📖 Swagger API Docs: http://localhost:${PORT}/api-docs`);
     console.log(`🧪 Test DB endpoint: http://localhost:${PORT}/api/test-db`);
   });

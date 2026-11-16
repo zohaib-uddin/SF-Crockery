@@ -387,7 +387,7 @@ export const CustomerDetails = () => {
                 <FiDollarSign className="w-5 h-5" />
               </div>
             </div>
-            <p className="text-xs text-slate-500 mt-2">Cumulative spent on SM Crockery</p>
+            <p className="text-xs text-slate-500 mt-2">Cumulative spent on SF Crockery</p>
           </div>
         </div>
       </div>

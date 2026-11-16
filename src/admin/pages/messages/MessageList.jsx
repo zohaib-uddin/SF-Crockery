@@ -194,8 +194,8 @@ export const MessageList = () => {
 
   const openReplyModal = (msg) => {
     setReplyModalMsg(msg);
-    setReplySubject(msg.subject ? `Re: ${msg.subject}` : 'Re: Your Inquiry with SM Crockery');
-    setReplyBody(`Dear ${msg.name},\n\nThank you for contacting SM Crockery.\n\nBest regards,\nSM Crockery Customer Support`);
+    setReplySubject(msg.subject ? `Re: ${msg.subject}` : 'Re: Your Inquiry with SF Crockery');
+    setReplyBody(`Dear ${msg.name},\n\nThank you for contacting SF Crockery.\n\nBest regards,\nSF Crockery Customer Support`);
   };
 
   const handleSendReply = async (e) => {

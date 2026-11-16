@@ -269,11 +269,11 @@ export const AdminLayout = ({ children }) => {
           <div className="h-16 px-6 border-b border-slate-100 flex items-center justify-between">
             <Link to="/admin/dashboard" className="flex items-center gap-3 group">
               <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center shadow-md shadow-blue-600/30 text-white font-serif font-black text-lg group-hover:scale-105 transition-transform">
-                SM
+                SF
               </div>
               <div>
                 <span className="font-serif font-bold text-slate-900 text-base tracking-tight block">
-                  SM Crockery
+                  SF Crockery
                 </span>
                 <span className="text-[10px] font-semibold text-blue-600 uppercase tracking-widest block">
                   Admin Panel
@@ -728,7 +728,7 @@ export const AdminLayout = ({ children }) => {
               <div>
                 <h3 className="text-base font-bold text-slate-900">Sign Out</h3>
                 <p className="text-xs text-slate-600 mt-1">
-                  Are you sure you want to sign out of the SM Crockery Admin Panel?
+                  Are you sure you want to sign out of the SF Crockery Admin Panel?
                 </p>
               </div>
             </div>

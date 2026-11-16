@@ -35,7 +35,7 @@ export const TopBanner: React.FC = () => {
         <div className="hidden md:flex items-center gap-4 text-gray-300 shrink-0">
           <div className="flex items-center gap-2.5 pr-3 border-r border-gray-700">
             <a
-              href="https://facebook.com"
+              href="https://www.facebook.com/share/18e3L87hDX"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Facebook"
@@ -46,7 +46,7 @@ export const TopBanner: React.FC = () => {
               </svg>
             </a>
             <a
-              href="https://instagram.com"
+              href="https://www.instagram.com/fakharkhan2026"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Instagram"
@@ -57,7 +57,7 @@ export const TopBanner: React.FC = () => {
               </svg>
             </a>
             <a
-              href="https://tiktok.com"
+              href="https://www.tiktok.com/@sf.hub.com"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="TikTok"

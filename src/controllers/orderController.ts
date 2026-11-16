@@ -314,7 +314,7 @@ export const checkoutOrder = async (req: AuthenticatedRequest, res: Response): P
 
       res.status(201).json({
         success: true,
-        message: 'Order placed successfully! Thank you for shopping with SM Crockery.',
+        message: 'Order placed successfully! Thank you for shopping with SF Crockery.',
         data: createdOrder,
       });
     } catch (error: any) {
@@ -356,7 +356,7 @@ export const checkoutOrder = async (req: AuthenticatedRequest, res: Response): P
       shipping_fee: shippingFee,
       total_amount: totalAmount,
       shipping_address: shipping_address || {
-        full_name: 'SM Crockery Customer',
+        full_name: 'SF Crockery Customer',
         phone: '+92 300 1234567',
         address: 'Main Boulevard, Gulberg III',
         city: 'Lahore',
@@ -398,7 +398,7 @@ export const checkoutOrder = async (req: AuthenticatedRequest, res: Response): P
 
     res.status(201).json({
       success: true,
-      message: 'Order placed successfully! Thank you for shopping with SM Crockery.',
+      message: 'Order placed successfully! Thank you for shopping with SF Crockery.',
       data: newOrder,
     });
   }
@@ -1272,7 +1272,7 @@ export const createDirectOrder = async (req: Request, res: Response): Promise<vo
             if (targetRecipient) {
               sendEmail(
                 targetRecipient,
-                `Order Confirmation #${orderNumber} - SM Crockery`,
+                `Order Confirmation #${orderNumber} - SF Crockery`,
                 generateOrderConfirmationEmailHtml(createdOrder),
                 {
                   type: 'order_confirmation',
@@ -1318,7 +1318,7 @@ export const createDirectOrder = async (req: Request, res: Response): Promise<vo
       if (fallbackRecipient) {
         sendEmail(
           fallbackRecipient,
-          `Order Confirmation #${orderNumber} - SM Crockery`,
+          `Order Confirmation #${orderNumber} - SF Crockery`,
           generateOrderConfirmationEmailHtml(memoryOrder),
           {
             type: 'order_confirmation',

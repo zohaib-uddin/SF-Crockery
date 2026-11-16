@@ -53,7 +53,7 @@ export const SettingsPage = () => {
           <span className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
             Store Name
           </span>
-          <p className="text-lg font-extrabold text-slate-900 mt-1">SM Crockery</p>
+          <p className="text-lg font-extrabold text-slate-900 mt-1">SF Crockery</p>
         </div>
       </div>
 

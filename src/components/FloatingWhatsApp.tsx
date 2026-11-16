@@ -7,7 +7,7 @@ export const FloatingWhatsApp: React.FC = () => {
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
-    const encoded = encodeURIComponent(message || 'Hello SM Crockery! I have a question about your kitchenware products.');
+    const encoded = encodeURIComponent(message || 'Hello SF Crockery! I have a question about your kitchenware products.');
     window.open(`https://wa.me/923057157770?text=${encoded}`, '_blank');
     setMessage('');
     setIsOpen(false);
@@ -25,7 +25,7 @@ export const FloatingWhatsApp: React.FC = () => {
                 SM
               </div>
               <div>
-                <h4 className="text-xs font-bold leading-tight">SM Crockery Support</h4>
+                <h4 className="text-xs font-bold leading-tight">SF Crockery Support</h4>
                 <p className="text-[10px] text-emerald-200">Usually replies in minutes</p>
               </div>
             </div>
@@ -41,7 +41,7 @@ export const FloatingWhatsApp: React.FC = () => {
           {/* Chat Body */}
           <div className="p-3.5 bg-[#ECE5DD]/40 text-xs text-gray-800 space-y-2.5">
             <div className="bg-white p-2.5 rounded-lg shadow-xs max-w-[90%] leading-relaxed">
-              Hello! 👋 Welcome to SM Crockery. How can we help you find the best kitchen & dining accessories today?
+              Hello! 👋 Welcome to SF Crockery. How can we help you find the best kitchen & dining accessories today?
             </div>
           </div>
 
@@ -69,7 +69,7 @@ export const FloatingWhatsApp: React.FC = () => {
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="w-13 h-13 rounded-full bg-[#25D366] hover:bg-[#20ba5a] text-white flex items-center justify-center shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer relative"
-        aria-label="Chat with SM Crockery on WhatsApp"
+        aria-label="Chat with SF Crockery on WhatsApp"
         title="WhatsApp Support: +92-305-7157770"
       >
         <MessageCircle className="w-7 h-7 fill-white" />

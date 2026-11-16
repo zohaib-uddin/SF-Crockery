@@ -27,7 +27,7 @@ export async function seedDashboardData() {
   const client = await pool.connect();
 
   try {
-    console.log('🚀 Starting Advanced Admin Dashboard Seeding for SM Crockery...\n');
+    console.log('🚀 Starting Advanced Admin Dashboard Seeding for SF Crockery...\n');
     await client.query('BEGIN');
 
     // 1. Fetch existing users from public.profiles

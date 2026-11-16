@@ -18,7 +18,7 @@ export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({ type = 'grid',
 
           <div className="mt-5 text-center">
             <h2 className="text-xl font-extrabold tracking-tight text-gray-950 flex items-center justify-center">
-              <span>SM Crockery</span>
+              <span>SF Crockery</span>
               <span className="text-red-600 ml-0.5">.pk</span>
             </h2>
             <p className="text-xs text-gray-400 mt-1 uppercase tracking-widest font-semibold">

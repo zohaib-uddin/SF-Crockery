@@ -148,7 +148,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 180,
     isSoldOut: false,
     isFeatured: true,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Crafted with durable powder-coated steel with electroplated golden finish. Elevates any dining table or kitchen island while maintaining air circulation for fresh produce."
   },
   {
@@ -167,7 +167,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 310,
     isSoldOut: false,
     isFeatured: true,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Handcrafted from seasoned natural acacia wood. Features precision grooved slots for 12 eggs with a smooth ergonomic carry handle. A rustic focal piece for your kitchen."
   },
   {
@@ -186,7 +186,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 95,
     isSoldOut: false,
     isFeatured: true,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Multi-functional utensil drain caddy with removable drip base. Prevents countertop water pooling while storing cooking spoons, ladles, and chopsticks in reach."
   },
   {
@@ -205,7 +205,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 220,
     isSoldOut: false,
     isFeatured: true,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Food-grade mirror polished golden stainless steel tray. Ideal for serving desserts, dry fruits, appetizers, or as a luxury tabletop centerpiece."
   },
   {
@@ -224,7 +224,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 140,
     isSoldOut: false,
     isFeatured: false,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Spacious ventilating basket designed for dining tables and kitchen shelves. Keep citrus, apples, and bananas fresh and visually delightful."
   },
   {
@@ -243,7 +243,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 160,
     isSoldOut: false,
     isFeatured: false,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Heavy-duty matte black melamine serving tray with textured anti-slip surface and deep raised rim for effortless hosting and dinner parties."
   },
   {
@@ -262,7 +262,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 135,
     isSoldOut: false,
     isFeatured: false,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Classic glossy pearl white melamine platter. Scratch-resistant, dishwasher safe, and easy to clean for daily dining or ceremonial feasts."
   },
   {
@@ -281,7 +281,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 290,
     isSoldOut: false,
     isFeatured: false,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "BPA-free stackable food organizers with 4-side locking snap lids and silicone sealing rings. Ideal for spices, pulses, leftovers, and dry snacks."
   },
   {
@@ -300,7 +300,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 420,
     isSoldOut: false,
     isFeatured: true,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Heat-resistant borosilicate glass carafe with protective silicone sleeve and spherical solid beechwood ball stopper. Elevates bedside water or dining tables."
   },
   {
@@ -319,7 +319,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 80,
     isSoldOut: false,
     isFeatured: false,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Space-saving transparent pantry jar with easy one-touch pop-top airtight vacuum lid. Perfect for tea leaves, coffee beans, and dried fruits."
   },
   {
@@ -338,7 +338,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 175,
     isSoldOut: false,
     isFeatured: false,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Sleek heavy-gauge stainless steel tongs with scalloped silicone heads for firm grip without scratching delicate glassware or non-stick surfaces."
   },
   {
@@ -357,7 +357,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 110,
     isSoldOut: false,
     isFeatured: false,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Turned natural solid wood dipper wand. Deep carved grooves collect and cleanly drizzle honey, maple syrup, melted chocolate, and caramel."
   },
   {
@@ -376,7 +376,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 145,
     isSoldOut: false,
     isFeatured: false,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Wash, strain, and store fresh berries and salad greens in one organized crisper box. Built-in colander basket separates moisture to preserve crispness."
   },
   {
@@ -395,7 +395,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 102,
     isSoldOut: false,
     isFeatured: false,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Dual-compartment cutlery holder with bottom drainage spout and anti-skid base. Holds knives, forks, spoons, and cooking chopsticks upright."
   },
   {
@@ -414,7 +414,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 200,
     isSoldOut: false,
     isFeatured: true,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "High-precision digital hanging scale supporting up to 50kg with LCD backlit display and tare measurement function."
   },
   {
@@ -433,7 +433,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 92,
     isSoldOut: true,
     isFeatured: false,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Squeeze handle trigger with silicone drip-free valve. Perfect for waffles, cupcakes, pancakes, crepes, and muffin pans."
   },
   {
@@ -452,7 +452,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 155,
     isSoldOut: true,
     isFeatured: false,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Aesthetic fluted ribbed glass tumbler with reusable glass drinking straw and leak-proof bamboo wooden lid."
   },
   {
@@ -471,7 +471,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 180,
     isSoldOut: true,
     isFeatured: false,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Stately black stoneware-styled melamine platter with curved ergonomic edges. Resists high temperatures, stains, and accidental drops."
   },
   {
@@ -490,7 +490,7 @@ export const PRODUCTS: Product[] = [
     soldCount: 165,
     isSoldOut: true,
     isFeatured: false,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Traditional feast platter designed with gold accents and generous capacity for rice dishes, grilled meats, and party snacks."
   },
   {
@@ -510,7 +510,7 @@ export const PRODUCTS: Product[] = [
     hasVideo: true,
     isSoldOut: true,
     isFeatured: false,
-    brand: "SM Crockery",
+    brand: "SF Crockery",
     description: "Eco-friendly dual surface chopping board. Raw meats on one side, vegetables and fruit on the other to eliminate cross contamination."
   }
 ];

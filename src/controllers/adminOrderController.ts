@@ -559,7 +559,7 @@ export const updateAdminOrderStatus = async (
 
           if (targetEmail && targetEmail.includes('@')) {
             import('../utils/emailService.ts').then(({ sendEmail, generateOrderStatusUpdateEmailHtml }) => {
-              const subj = customSubject || `Order #${updatedOrder.order_number} Update: ${status || updatedOrder.status} - SM Crockery`;
+              const subj = customSubject || `Order #${updatedOrder.order_number} Update: ${status || updatedOrder.status} - SF Crockery`;
               sendEmail(
                 targetEmail,
                 subj,
@@ -660,7 +660,7 @@ export const updateAdminOrderStatus = async (
 
     if (memTargetEmail && memTargetEmail.includes('@')) {
       import('../utils/emailService.ts').then(({ sendEmail, generateOrderStatusUpdateEmailHtml }) => {
-        const subj = customSubject || `Order #${order.order_number} Update: ${status || order.status} - SM Crockery`;
+        const subj = customSubject || `Order #${order.order_number} Update: ${status || order.status} - SF Crockery`;
         sendEmail(
           memTargetEmail,
           subj,
@@ -1084,11 +1084,11 @@ export const sendOrderEmailAdmin = async (
 
     const subject =
       customSubject ||
-      `Order #${targetOrder.order_number} Update: ${statusLabel} (Payment: ${paymentLabel}) - SM Crockery`;
+      `Order #${targetOrder.order_number} Update: ${statusLabel} (Payment: ${paymentLabel}) - SF Crockery`;
 
     const messageText =
       customMessage ||
-      `This is an official status update regarding your SM Crockery order #${targetOrder.order_number}. Current order status: ${statusLabel}. Payment status: ${paymentLabel}.`;
+      `This is an official status update regarding your SF Crockery order #${targetOrder.order_number}. Current order status: ${statusLabel}. Payment status: ${paymentLabel}.`;
 
     const emailHtml = generateOrderStatusUpdateEmailHtml(
       targetOrder,

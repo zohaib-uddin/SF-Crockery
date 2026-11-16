@@ -48,7 +48,7 @@ export const HomePage = () => {
 
       // 3. Brand filter
       if (selectedBrand && selectedBrand !== 'all') {
-        const itemBrand = (item.brand || 'SM Crockery').toLowerCase();
+        const itemBrand = (item.brand || 'SF Crockery').toLowerCase();
         if (itemBrand !== selectedBrand.toLowerCase()) return false;
       }
 

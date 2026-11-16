@@ -120,10 +120,10 @@ export const sendEmail = async (
   // 2. Nodemailer SMTP dispatch (Fallback)
   try {
     const transporter = createTransporter();
-    const from = process.env.EMAIL_FROM || 'SM Crockery <no-reply@smcrockery.pk>';
+    const from = process.env.EMAIL_FROM || 'SF Crockery <no-reply@smcrockery.pk>';
 
     if (!transporter) {
-      console.log('📧 [SM Crockery Email Service - Simulated Dispatch]');
+      console.log('📧 [SF Crockery Email Service - Simulated Dispatch]');
       console.log(`   To: ${to}`);
       console.log(`   Subject: ${subject}`);
       console.log(`   Type: ${options?.type || 'Standard HTML Email'}`);
@@ -167,10 +167,10 @@ export const generatePasswordResetEmailHtml = (resetLink: string): string => {
       </head>
       <body>
         <div class="container">
-          <div class="brand">SM Crockery</div>
+          <div class="brand">SF Crockery</div>
           <div class="title">Reset Your Password</div>
           <div class="content">
-            You recently requested to reset your password for your SM Crockery customer account. Click the button below to choose a new password. This link is valid for <strong>1 hour</strong>.
+            You recently requested to reset your password for your SF Crockery customer account. Click the button below to choose a new password. This link is valid for <strong>1 hour</strong>.
           </div>
           <div style="text-align: center; margin: 32px 0;">
             <a href="${resetLink}" class="btn">Reset Password</a>
@@ -179,7 +179,7 @@ export const generatePasswordResetEmailHtml = (resetLink: string): string => {
             If you did not request a password reset, you can safely ignore this email. Your account remains completely secure.
           </div>
           <div class="footer">
-            © ${new Date().getFullYear()} SM Crockery Pakistan. All rights reserved.
+            © ${new Date().getFullYear()} SF Crockery Pakistan. All rights reserved.
           </div>
         </div>
       </body>
@@ -210,7 +210,7 @@ export const generateOtpEmailHtml = (otp: string, purpose: string = 'Checkout Ve
       </head>
       <body>
         <div class="container">
-          <div class="brand">SM Crockery</div>
+          <div class="brand">SF Crockery</div>
           <div class="title">${purpose}</div>
           <div class="content">
             Please use the 6-digit one-time verification code below to complete your ${purpose.toLowerCase()}.
@@ -220,10 +220,10 @@ export const generateOtpEmailHtml = (otp: string, purpose: string = 'Checkout Ve
             <div class="expiry-note">⏱ Code expires in 15 minutes</div>
           </div>
           <div class="content" style="font-size: 13px;">
-            Never share this OTP with anyone. SM Crockery will never call or message asking for your secret verification code.
+            Never share this OTP with anyone. SF Crockery will never call or message asking for your secret verification code.
           </div>
           <div class="footer">
-            © ${new Date().getFullYear()} SM Crockery Pakistan. Delivering elegance across Pakistan.
+            © ${new Date().getFullYear()} SF Crockery Pakistan. Delivering elegance across Pakistan.
           </div>
         </div>
       </body>
@@ -306,7 +306,7 @@ export const generateOrderConfirmationEmailHtml = (order: any): string => {
         <div class="container">
           <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; pb: 16px;">
             <div>
-              <div class="brand">SM Crockery</div>
+              <div class="brand">SF Crockery</div>
               <div class="order-number">Order #${order.order_number || order.orderNumber || order.id}</div>
             </div>
           </div>
@@ -315,7 +315,7 @@ export const generateOrderConfirmationEmailHtml = (order: any): string => {
             <div class="status-badge">✓ Order Placed · Pending Fulfillment</div>
             <p style="font-size: 15px; color: #334155; margin-top: 12px; line-height: 1.5;">
               Dear <strong>${shippingAddr.fullName || shippingAddr.full_name || 'Valued Customer'}</strong>,<br>
-              Thank you for choosing SM Crockery. Your order has been confirmed and our warehouse team is safely packing your items with multi-layer bubble wrap protection.
+              Thank you for choosing SF Crockery. Your order has been confirmed and our warehouse team is safely packing your items with multi-layer bubble wrap protection.
             </p>
           </div>
 
@@ -362,7 +362,7 @@ export const generateOrderConfirmationEmailHtml = (order: any): string => {
 
           <div class="footer">
             Need assistance with your order? Reply directly to this email or WhatsApp us at +92 305 7157770.<br>
-            © ${new Date().getFullYear()} SM Crockery Pakistan. All rights reserved.
+            © ${new Date().getFullYear()} SF Crockery Pakistan. All rights reserved.
           </div>
         </div>
       </body>
@@ -391,11 +391,11 @@ export const generateContactReplyEmailHtml = (subject: string, replyMessage: str
       </head>
       <body>
         <div class="container">
-          <div class="brand">SM Crockery</div>
+          <div class="brand">SF Crockery</div>
           <div class="title">Response to: ${subject}</div>
           <div class="content">
             Dear <strong>${customerName}</strong>,<br><br>
-            Thank you for reaching out to SM Crockery Customer Support. In response to your inquiry:
+            Thank you for reaching out to SF Crockery Customer Support. In response to your inquiry:
           </div>
           <div class="reply-box">${replyMessage}</div>
           <div class="content">
@@ -404,7 +404,7 @@ export const generateContactReplyEmailHtml = (subject: string, replyMessage: str
           <div class="footer">
             Best regards,<br>
             <strong>Customer Experience Team</strong><br>
-            SM Crockery Pakistan
+            SF Crockery Pakistan
           </div>
         </div>
       </body>
@@ -449,7 +449,7 @@ export const generateOrderStatusUpdateEmailHtml = (
       <body>
         <div class="container">
           <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 16px;">
-            <div class="brand">SM Crockery</div>
+            <div class="brand">SF Crockery</div>
             <div style="font-family: monospace; font-size: 13px; color: #64748b; font-weight: 700;">#${orderNum}</div>
           </div>
 
@@ -457,7 +457,7 @@ export const generateOrderStatusUpdateEmailHtml = (
 
           <p style="font-size: 15px; color: #334155; line-height: 1.6; margin-top: 8px;">
             Dear <strong>${customerName}</strong>,<br>
-            This is an official update regarding your SM Crockery Order <strong>#${orderNum}</strong>.
+            This is an official update regarding your SF Crockery Order <strong>#${orderNum}</strong>.
           </p>
 
           ${customMessage ? `<div class="msg-box"><strong>Special Notice from Fulfillment Team:</strong><br>${customMessage}</div>` : ''}
@@ -486,7 +486,7 @@ export const generateOrderStatusUpdateEmailHtml = (
           </p>
 
           <div class="footer">
-            &copy; ${new Date().getFullYear()} SM Crockery Pakistan · Delivering tableware elegance across Pakistan
+            &copy; ${new Date().getFullYear()} SF Crockery Pakistan · Delivering tableware elegance across Pakistan
           </div>
         </div>
       </body>

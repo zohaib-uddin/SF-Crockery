@@ -608,7 +608,7 @@ export const CheckoutPage = () => {
           Order Successfully Placed
         </span>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-950 mt-3 mb-2 tracking-tight">
-          Thank you for choosing SM Crockery!
+          Thank you for choosing SF Crockery!
         </h1>
         <p className="text-xs sm:text-sm text-gray-600 max-w-md mx-auto mb-6">
           Your order has been booked with <strong>{confirmedOrder.paymentMethod}</strong>. An official invoice receipt has been dispatched to <strong>{confirmedOrder.shippingAddress?.email || contactEmail}</strong>.

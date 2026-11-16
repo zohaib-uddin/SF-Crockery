@@ -177,7 +177,7 @@ export const SignupPage = () => {
           <p className="text-xs text-gray-500 mt-1">
             {step === 'otp'
               ? 'Security verification code to validate your email'
-              : 'Join SM Crockery for order tracking & exclusive member discounts'}
+              : 'Join SF Crockery for order tracking & exclusive member discounts'}
           </p>
         </div>
 
@@ -185,7 +185,7 @@ export const SignupPage = () => {
           <div className="p-6 bg-emerald-50 border border-emerald-200 rounded-lg text-center space-y-2">
             <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
             <h3 className="text-base font-bold text-emerald-900">Account Verified & Created!</h3>
-            <p className="text-xs text-emerald-700">Welcome to SM Crockery. Redirecting...</p>
+            <p className="text-xs text-emerald-700">Welcome to SF Crockery. Redirecting...</p>
           </div>
         ) : step === 'otp' ? (
           /* Step 2: OTP Verification Form */
@@ -369,17 +369,6 @@ export const SignupPage = () => {
               <span>Already have an account? </span>
               <Link to="/login" className="text-red-600 font-bold hover:underline">
                 Login here
-              </Link>
-            </div>
-
-            {/* Subtle Admin Entry Point */}
-            <div className="text-center pt-2">
-              <Link
-                to="/admin/login"
-                className="text-[11px] text-gray-400 hover:text-blue-600 transition-colors font-medium inline-flex items-center gap-1"
-                title="Access Administrative Console"
-              >
-                <span>Admin Login →</span>
               </Link>
             </div>
           </form>

@@ -44,7 +44,7 @@ export const ContactPage = () => {
           Get in Touch
         </span>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-950 tracking-tight">
-          Contact SM Crockery
+          Contact SF Crockery
         </h1>
         <p className="text-xs sm:text-sm text-gray-600">
           Have an inquiry regarding dinner sets, bulk catering supplies, or order status? We are here to assist.
@@ -71,7 +71,7 @@ export const ContactPage = () => {
               <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto" />
               <h3 className="text-base font-bold text-emerald-950">Message Sent Successfully!</h3>
               <p className="text-xs text-emerald-700 max-w-md mx-auto">
-                Thank you for contacting SM Crockery. A support executive will reach out to your email shortly.
+                Thank you for contacting SF Crockery. A support executive will reach out to your email shortly.
               </p>
               <button
                 type="button"
@@ -184,10 +184,10 @@ export const ContactPage = () => {
               <div>
                 <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">Email Address</h4>
                 <a
-                  href="mailto:support@smcrockery.pk"
+                  href="mailto:support@sfcrockery.pk"
                   className="text-sm font-semibold text-gray-900 hover:text-red-600 transition-colors block mt-0.5"
                 >
-                  support@smcrockery.pk
+                  support@sfcrockery.pk
                 </a>
                 <p className="text-[11px] text-gray-500 mt-0.5">For corporate quotes and customer inquiries</p>
               </div>
@@ -212,7 +212,7 @@ export const ContactPage = () => {
               <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">Follow Us</h4>
               <div className="flex flex-wrap items-center gap-3">
                 <a
-                  href="https://instagram.com"
+                  href="https://www.instagram.com/fakharkhan2026"
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Instagram"
@@ -224,7 +224,7 @@ export const ContactPage = () => {
                   <span>Instagram</span>
                 </a>
                 <a
-                  href="https://tiktok.com"
+                  href="https://www.tiktok.com/@sf.hub.com"
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="TikTok"
@@ -236,7 +236,7 @@ export const ContactPage = () => {
                   <span>TikTok</span>
                 </a>
                 <a
-                  href="https://facebook.com"
+                  href="https://www.facebook.com/share/18e3L87hDX"
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Facebook"

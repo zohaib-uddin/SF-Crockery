@@ -59,8 +59,8 @@ export const ReturnRefundPage = () => {
                 Contact Us
               </Link>{' '}
               page or email{' '}
-              <a href="mailto:support@smcrockery.pk" className="text-gray-900 font-semibold hover:underline">
-                support@smcrockery.pk
+              <a href="mailto:support@sfcrockery.pk" className="text-gray-900 font-semibold hover:underline">
+                support@sfcrockery.pk
               </a>{' '}
               for a free replacement or full refund.
             </p>

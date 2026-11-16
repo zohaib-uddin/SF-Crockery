@@ -1,5 +1,5 @@
 -- =========================================================================
--- SM Crockery: High-Performance Database Indexing Script for Neon PostgreSQL
+-- SF Crockery: High-Performance Database Indexing Script for Neon PostgreSQL
 -- =========================================================================
 -- This script adds essential B-Tree indexes to accelerate high-traffic
 -- storefront and admin operations, eliminate sequential table scans,

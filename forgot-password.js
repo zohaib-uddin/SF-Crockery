@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * SM CROCKERY - GOOGLE APPS SCRIPT: FORGOT PASSWORD EMAIL SERVICE (v2)
+ * SF Crockery - GOOGLE APPS SCRIPT: FORGOT PASSWORD EMAIL SERVICE (v2)
  * ============================================================================
  * 
  * Yeh script Password Reset links aur tokens emails par bhejane ke liye hai.
@@ -55,7 +55,7 @@ function testSendPasswordResetEmail() {
 function doGet(e) {
   return ContentService.createTextOutput(JSON.stringify({
     status: "ok",
-    service: "SM Crockery Password Reset Email Service",
+    service: "SF Crockery Password Reset Email Service",
     testEmailConfigured: "zohaibuddin127@gmail.com",
     timestamp: new Date().toISOString()
   })).setMimeType(ContentService.MimeType.JSON);
@@ -134,21 +134,21 @@ function executeSendPasswordReset(data) {
     var resetCode = data.resetCode;
     var customerName = data.customerName || "Customer";
     var expiryMinutes = data.expiryMinutes || 60;
-    var subject = data.subject || "Reset Your SM Crockery Password";
+    var subject = data.subject || "Reset Your SF Crockery Password";
 
     var htmlBody = generatePasswordResetHtml(resetLink, resetCode, customerName, expiryMinutes);
-    var plainBody = "SM Crockery - Password Reset\n\n" +
+    var plainBody = "SF Crockery - Password Reset\n\n" +
       "Hello " + customerName + ",\n\n" +
       "We received a request to reset your password.\n\n" +
       (resetLink ? ("Reset Link:\n" + resetLink + "\n\n") : "") +
       (resetCode ? ("Reset Code: " + resetCode + "\n\n") : "") +
       "Valid for " + expiryMinutes + " minutes.\n\n" +
-      "SM Crockery Pakistan";
+      "SF Crockery Pakistan";
 
     try {
       GmailApp.sendEmail(recipient, subject, plainBody, {
         htmlBody: htmlBody,
-        name: "SM Crockery"
+        name: "SF Crockery"
       });
     } catch (gmailErr) {
       MailApp.sendEmail({
@@ -156,7 +156,7 @@ function executeSendPasswordReset(data) {
         subject: subject,
         body: plainBody,
         htmlBody: htmlBody,
-        name: "SM Crockery"
+        name: "SF Crockery"
       });
     }
 
@@ -194,14 +194,14 @@ function generatePasswordResetHtml(resetLink, resetCode, customerName, expiryMin
     '</style></head><body>' +
     '<div class="wrapper"><div class="card">' +
       '<div class="header">' +
-        '<h1 class="brand">SM Crockery</h1>' +
+        '<h1 class="brand">SF Crockery</h1>' +
         '<div class="tagline">Account Security &bull; Pakistan</div>' +
       '</div>' +
       '<div class="content">' +
         '<div style="font-size:18px;font-weight:700;color:#0f172a;margin-bottom:10px;">Reset Your Password</div>' +
         '<div style="font-size:14px;line-height:1.6;color:#475569;">' +
           'Hello ' + escapeHtml(customerName) + ',<br><br>' +
-          'We received a request to reset your SM Crockery account password. Click the button below to choose your new password.' +
+          'We received a request to reset your SF Crockery account password. Click the button below to choose your new password.' +
         '</div>' +
         (resetLink ? (
           '<div class="btn-container">' +
@@ -227,7 +227,7 @@ function generatePasswordResetHtml(resetLink, resetCode, customerName, expiryMin
       '</div>' +
       '<div class="footer">' +
         'Need help? WhatsApp: +92 305 7157770<br>' +
-        '&copy; ' + year + ' SM Crockery Pakistan. All rights reserved.' +
+        '&copy; ' + year + ' SF Crockery Pakistan. All rights reserved.' +
       '</div>' +
     '</div></div></body></html>';
 }

@@ -194,7 +194,7 @@ export const LoginPage = () => {
       <div className="w-full max-w-md bg-white border border-gray-200 rounded-xl p-6 sm:p-8 shadow-sm">
         <div className="text-center mb-6">
           <BrandLogo size="md" className="justify-center mb-2" />
-          <h1 className="text-xl font-extrabold text-gray-900 tracking-tight">Sign In to SM Crockery</h1>
+          <h1 className="text-xl font-extrabold text-gray-900 tracking-tight">Sign In to SF Crockery</h1>
           <p className="text-xs text-gray-500 mt-1">
             Access your orders, saved addresses, and wishlist
           </p>
@@ -294,17 +294,6 @@ export const LoginPage = () => {
                 Sign up here
               </Link>
             </div>
-
-            {/* Subtle Admin Entry Point */}
-            <div className="text-center pt-2">
-              <Link
-                to="/admin/login"
-                className="text-[11px] text-gray-400 hover:text-blue-600 transition-colors font-medium inline-flex items-center gap-1"
-                title="Access Administrative Console"
-              >
-                <span>Admin Login →</span>
-              </Link>
-            </div>
           </form>
         )}
       </div>
@@ -339,7 +328,7 @@ export const LoginPage = () => {
                 /* Step 1: Enter email for OTP */
                 <form onSubmit={handleRequestResetOtp} className="space-y-4">
                   <p className="text-xs text-gray-600">
-                    Enter the email address associated with your SM Crockery account. We will send you a 6-digit verification code.
+                    Enter the email address associated with your SF Crockery account. We will send you a 6-digit verification code.
                   </p>
 
                   {forgotError && (

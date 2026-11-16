@@ -1,5 +1,5 @@
 {
-  "name": "SM Crockery",
+  "name": "SF Crockery",
   "description": "Online kitchen, dining, and crockery store providing premium kitchenware, dinner sets, and dining accessories in Pakistan.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

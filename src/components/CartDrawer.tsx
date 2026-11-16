@@ -105,7 +105,7 @@ export const CartDrawer: React.FC = () => {
                 </div>
                 <h3 className="text-lg font-bold text-gray-900">Order Placed Successfully!</h3>
                 <p className="text-xs text-gray-500 max-w-xs">
-                  Thank you for shopping at SM Crockery. Your order has been placed with Cash On Delivery. Our representative will contact you for shipping confirmation.
+                  Thank you for shopping at SF Crockery. Your order has been placed with Cash On Delivery. Our representative will contact you for shipping confirmation.
                 </p>
               </div>
             ) : cart.length === 0 ? (

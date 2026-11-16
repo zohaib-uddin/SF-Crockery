@@ -11,7 +11,7 @@ export const AboutPage = () => {
           About Us
         </span>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-950 tracking-tight">
-          About SM Crockery
+          About SF Crockery
         </h1>
         <p className="text-sm text-gray-600 leading-relaxed">
           Bringing durable, food-grade tableware, dinner sets, and kitchen organizers to homes across Pakistan.
@@ -25,7 +25,7 @@ export const AboutPage = () => {
           <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-3">
             <h2 className="text-base font-bold text-gray-950">Who We Are</h2>
             <p className="text-sm text-gray-600 leading-relaxed">
-              <strong>SM Crockery</strong> is an online kitchenware and crockery store dedicated to offering stylish, everyday and hosting tableware at fair prices for Pakistani households.
+              <strong>SF Crockery</strong> is an online kitchenware and crockery store dedicated to offering stylish, everyday and hosting tableware at fair prices for Pakistani households.
             </p>
             <p className="text-sm text-gray-600 leading-relaxed">
               From porcelain dinner sets and stainless steel cutlery to borosilicate glassware and kitchen storage essentials, each product is selected for practical use and lasting finish.
@@ -43,7 +43,7 @@ export const AboutPage = () => {
         {/* Right: Store Promise */}
         <div className="lg:col-span-5 bg-gray-50 border border-gray-200 rounded-xl p-6 space-y-4">
           <h3 className="text-sm font-bold text-gray-950 uppercase tracking-wider border-b border-gray-200 pb-3">
-            The SM Crockery Promise
+            The SF Crockery Promise
           </h3>
           <ul className="space-y-4 text-xs sm:text-sm text-gray-700">
             <li className="flex items-start gap-3">

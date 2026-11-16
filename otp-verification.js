@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * SM CROCKERY - GOOGLE APPS SCRIPT: OTP VERIFICATION EMAIL SERVICE (v2)
+ * SF Crockery - GOOGLE APPS SCRIPT: OTP VERIFICATION EMAIL SERVICE (v2)
  * ============================================================================
  * 
  * Yeh script Registration, Login aur Checkout OTP verification emails ke liye hai.
@@ -63,7 +63,7 @@ function testSendOtpEmail() {
 function doGet(e) {
   return ContentService.createTextOutput(JSON.stringify({
     status: "ok",
-    service: "SM Crockery OTP Verification Email Service",
+    service: "SF Crockery OTP Verification Email Service",
     testEmailConfigured: "zohaibuddin127@gmail.com",
     timestamp: new Date().toISOString()
   })).setMimeType(ContentService.MimeType.JSON);
@@ -152,21 +152,21 @@ function executeSendOtp(data) {
     var purpose = data.purpose || "Verification";
     var customerName = data.customerName || "Customer";
     var expiryMinutes = data.expiryMinutes || 15;
-    var subject = data.subject || (otp + " is your SM Crockery " + purpose + " Code");
+    var subject = data.subject || (otp + " is your SF Crockery " + purpose + " Code");
 
     var htmlBody = generateOtpHtmlTemplate(otp, purpose, customerName, expiryMinutes);
-    var plainBody = "SM Crockery Verification\n\n" +
+    var plainBody = "SF Crockery Verification\n\n" +
       "Hello " + customerName + ",\n\n" +
       "Your verification code for " + purpose + " is: " + otp + "\n\n" +
       "This code is valid for " + expiryMinutes + " minutes.\n" +
       "Never share this OTP with anyone.\n\n" +
-      "SM Crockery Pakistan";
+      "SF Crockery Pakistan";
 
     // Primary: GmailApp (sends directly from Gmail and stores in Sent folder)
     try {
       GmailApp.sendEmail(recipient, subject, plainBody, {
         htmlBody: htmlBody,
-        name: "SM Crockery"
+        name: "SF Crockery"
       });
     } catch (gmailErr) {
       // Secondary fallback: MailApp
@@ -175,7 +175,7 @@ function executeSendOtp(data) {
         subject: subject,
         body: plainBody,
         htmlBody: htmlBody,
-        name: "SM Crockery"
+        name: "SF Crockery"
       });
     }
 
@@ -216,13 +216,13 @@ function generateOtpHtmlTemplate(otpCode, purpose, customerName, expiryMinutes) 
     '</style></head><body>' +
     '<div class="wrapper"><div class="card">' +
       '<div class="header">' +
-        '<h1 class="brand">SM Crockery</h1>' +
+        '<h1 class="brand">SF Crockery</h1>' +
         '<div class="tagline">Kitchen &bull; Dining &bull; Tableware &bull; Pakistan</div>' +
       '</div>' +
       '<div class="content">' +
         '<div style="font-size:16px;font-weight:700;color:#0f172a;margin-bottom:8px;">Hello ' + escapeHtml(customerName) + ',</div>' +
         '<div style="font-size:14px;line-height:1.6;color:#475569;">' +
-          'Use the 6-digit one-time verification code below to authorize your <strong>' + escapeHtml(purpose) + '</strong> on SM Crockery.' +
+          'Use the 6-digit one-time verification code below to authorize your <strong>' + escapeHtml(purpose) + '</strong> on SF Crockery.' +
         '</div>' +
         '<div class="otp-box">' +
           '<div class="otp-title">Verification Code</div>' +
@@ -230,12 +230,12 @@ function generateOtpHtmlTemplate(otpCode, purpose, customerName, expiryMinutes) 
           '<div class="otp-expiry">&#9201; Valid for ' + escapeHtml(String(expiryMinutes)) + ' minutes</div>' +
         '</div>' +
         '<div class="notice">' +
-          '<strong>Security Notice:</strong> Never share this OTP with anyone. SM Crockery will never call or message asking for your code.' +
+          '<strong>Security Notice:</strong> Never share this OTP with anyone. SF Crockery will never call or message asking for your code.' +
         '</div>' +
       '</div>' +
       '<div class="footer">' +
         'Need help? WhatsApp support at <strong>+92 305 7157770</strong><br>' +
-        '&copy; ' + year + ' SM Crockery Pakistan. Delivering elegance nationwide.' +
+        '&copy; ' + year + ' SF Crockery Pakistan. Delivering elegance nationwide.' +
       '</div>' +
     '</div></div></body></html>';
 }

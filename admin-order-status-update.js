@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * SM CROCKERY - GOOGLE APPS SCRIPT: ORDER STATUS UPDATE NOTIFICATION SERVICE (v1)
+ * SF Crockery - GOOGLE APPS SCRIPT: ORDER STATUS UPDATE NOTIFICATION SERVICE (v1)
  * ============================================================================
  * 
  * Yeh script Admin dwara order status (processing, shipped, delivered, cancelled)
@@ -57,7 +57,7 @@ function testSendOrderStatusUpdateEmail() {
 function doGet(e) {
   return ContentService.createTextOutput(JSON.stringify({
     status: "ok",
-    service: "SM Crockery Order Status Notification Service",
+    service: "SF Crockery Order Status Notification Service",
     timestamp: new Date().toISOString()
   })).setMimeType(ContentService.MimeType.JSON);
 }
@@ -144,7 +144,7 @@ function executeSendStatusUpdate(data) {
       statusBadgeText = "Order Cancelled";
     }
 
-    var subject = data.subject || ("Order #" + orderNumber + " Update: " + statusTitle + " - SM Crockery");
+    var subject = data.subject || ("Order #" + orderNumber + " Update: " + statusTitle + " - SF Crockery");
     var htmlBody = data.html || generateStatusHtml({
       orderNumber: orderNumber,
       customerName: customerName,
@@ -157,19 +157,19 @@ function executeSendStatusUpdate(data) {
       customMessage: customMessage
     });
 
-    var plainBody = "SM Crockery - Order Update\n\n" +
+    var plainBody = "SF Crockery - Order Update\n\n" +
       "Order Number: #" + orderNumber + "\n" +
       "Status: " + status.toUpperCase() + "\n" +
       (trackingId ? ("Tracking ID: " + trackingId + "\n") : "") +
       (paymentStatus ? ("Payment: " + paymentStatus + "\n") : "") +
       (customMessage ? ("Note: " + customMessage + "\n\n") : "\n") +
-      "Thank you for choosing SM Crockery Pakistan.\n" +
+      "Thank you for choosing SF Crockery Pakistan.\n" +
       "WhatsApp Support: +92 305 7157770";
 
     try {
       GmailApp.sendEmail(recipient, subject, plainBody, {
         htmlBody: htmlBody,
-        name: "SM Crockery"
+        name: "SF Crockery"
       });
     } catch (gmailErr) {
       MailApp.sendEmail({
@@ -177,7 +177,7 @@ function executeSendStatusUpdate(data) {
         subject: subject,
         body: plainBody,
         htmlBody: htmlBody,
-        name: "SM Crockery"
+        name: "SF Crockery"
       });
     }
 
@@ -210,14 +210,14 @@ function generateStatusHtml(info) {
     '</style></head><body>' +
     '<div class="wrapper"><div class="card">' +
       '<div class="header"><table style="width:100%;"><tr>' +
-        '<td><span class="brand">SM Crockery</span></td>' +
+        '<td><span class="brand">SF Crockery</span></td>' +
         '<td style="text-align:right;font-family:monospace;font-size:13px;color:#64748b;font-weight:700;">#' + escapeHtml(info.orderNumber) + '</td>' +
       '</tr></table></div>' +
       '<div class="content">' +
         '<div class="badge">' + escapeHtml(info.statusBadgeText) + '</div>' +
         '<div style="font-size:20px;font-weight:800;color:#0f172a;margin-bottom:8px;">Dear ' + escapeHtml(info.customerName) + ',</div>' +
         '<div style="font-size:14px;color:#475569;line-height:1.6;">' +
-          'We are writing to update you on the progress of your SM Crockery order <strong>#' + escapeHtml(info.orderNumber) + '</strong>.' +
+          'We are writing to update you on the progress of your SF Crockery order <strong>#' + escapeHtml(info.orderNumber) + '</strong>.' +
         '</div>' +
         '<div class="info-box">' +
           '<strong>Current Status:</strong> <span style="font-weight:700;color:' + info.statusColor + ';">' + escapeHtml(info.statusTitle) + '</span><br>' +
@@ -231,7 +231,7 @@ function generateStatusHtml(info) {
       '</div>' +
       '<div class="footer">' +
         'WhatsApp Helpline: <strong>+92 305 7157770</strong><br>' +
-        '&copy; ' + year + ' SM Crockery Pakistan. Delivering elegance nationwide.' +
+        '&copy; ' + year + ' SF Crockery Pakistan. Delivering elegance nationwide.' +
       '</div>' +
     '</div></div></body></html>';
 }

@@ -60,7 +60,7 @@ export const AdminLoginPage = () => {
         <div className="absolute inset-0 z-0">
           <img
             src="https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=1600&q=85"
-            alt="SM Crockery Luxury Dining"
+            alt="SF Crockery Luxury Dining"
             className="w-full h-full object-cover opacity-35 filter brightness-90 scale-105 transition-transform duration-10000 hover:scale-100"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-slate-900/60" />
@@ -72,7 +72,7 @@ export const AdminLoginPage = () => {
             <span className="font-serif font-black text-xl text-white tracking-wider">SM</span>
           </div>
           <div>
-            <h2 className="font-serif font-bold text-xl tracking-tight text-white">SM Crockery</h2>
+            <h2 className="font-serif font-bold text-xl tracking-tight text-white">SF Crockery</h2>
             <p className="text-xs uppercase tracking-widest text-blue-400 font-medium">Enterprise Suite</p>
           </div>
         </div>
@@ -110,7 +110,7 @@ export const AdminLoginPage = () => {
 
         {/* Footer info */}
         <div className="relative z-10 text-xs text-slate-400 flex items-center justify-between border-t border-slate-800/80 pt-6">
-          <span>&copy; {new Date().getFullYear()} SM Crockery Pakistan. All rights reserved.</span>
+          <span>&copy; {new Date().getFullYear()} SF Crockery Pakistan. All rights reserved.</span>
           <span className="flex items-center gap-1.5 text-blue-400">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             Core API v1.0.0 Online
@@ -127,7 +127,7 @@ export const AdminLoginPage = () => {
               <span className="font-serif font-bold text-lg text-white">SM</span>
             </div>
             <div>
-              <span className="font-serif font-bold text-lg text-slate-900">SM Crockery</span>
+              <span className="font-serif font-bold text-lg text-slate-900">SF Crockery</span>
               <span className="block text-[10px] uppercase tracking-wider text-blue-600 font-semibold">Admin Panel</span>
             </div>
           </div>

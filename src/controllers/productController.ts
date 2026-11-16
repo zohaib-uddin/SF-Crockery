@@ -425,7 +425,7 @@ export const formatProductRow = (p: any) => {
   return {
     ...p,
     key_highlights: highlights,
-    brand: p.brand || 'SM Crockery',
+    brand: p.brand || 'SF Crockery',
     origin: p.origin || 'Imported',
     dishwasher_safe: p.dishwasher_safe !== undefined ? Boolean(p.dishwasher_safe) : true,
     microwave_safe: p.microwave_safe !== undefined ? Boolean(p.microwave_safe) : true,
@@ -465,7 +465,7 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
       await pool.query('ALTER TABLE products ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT true;').catch(() => {});
       await pool.query('ALTER TABLE products ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT false;').catch(() => {});
       await pool.query('ALTER TABLE products ADD COLUMN IF NOT EXISTS is_bestseller BOOLEAN DEFAULT false;').catch(() => {});
-      await pool.query('ALTER TABLE products ADD COLUMN IF NOT EXISTS brand VARCHAR(150) DEFAULT \'SM Crockery\';').catch(() => {});
+      await pool.query('ALTER TABLE products ADD COLUMN IF NOT EXISTS brand VARCHAR(150) DEFAULT \'SF Crockery\';').catch(() => {});
       await pool.query('ALTER TABLE products ADD COLUMN IF NOT EXISTS origin VARCHAR(150) DEFAULT \'Imported\';').catch(() => {});
       await pool.query('ALTER TABLE products ADD COLUMN IF NOT EXISTS dishwasher_safe BOOLEAN DEFAULT true;').catch(() => {});
       await pool.query('ALTER TABLE products ADD COLUMN IF NOT EXISTS microwave_safe BOOLEAN DEFAULT true;').catch(() => {});
@@ -573,7 +573,7 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
                COALESCE(rev_agg.rev_count, 0)::int AS reviews_count,
                GREATEST(COALESCE(p.sold_count, 0), COALESCE(sold_agg.total_sold, 0))::int AS sold_count,
                COALESCE(p.is_active, true) AS is_active,
-               COALESCE(p.brand, 'SM Crockery') AS brand,
+               COALESCE(p.brand, 'SF Crockery') AS brand,
                COALESCE(p.origin, 'Imported') AS origin,
                COALESCE(p.dishwasher_safe, true) AS dishwasher_safe,
                COALESCE(p.microwave_safe, true) AS microwave_safe,
@@ -747,7 +747,7 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
                  COALESCE(rev_agg.rev_count, 0)::int AS reviews_count,
                  GREATEST(COALESCE(p.sold_count, 0), COALESCE(sold_agg.total_sold, 0))::int AS sold_count,
                  COALESCE(p.is_active, true) AS is_active,
-                 COALESCE(p.brand, 'SM Crockery') AS brand,
+                 COALESCE(p.brand, 'SF Crockery') AS brand,
                  COALESCE(p.origin, 'Imported') AS origin,
                  COALESCE(p.dishwasher_safe, true) AS dishwasher_safe,
                  COALESCE(p.microwave_safe, true) AS microwave_safe,
@@ -783,7 +783,7 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
                  COALESCE(rev_agg.rev_count, 0)::int AS reviews_count,
                  GREATEST(COALESCE(p.sold_count, 0), COALESCE(sold_agg.total_sold, 0))::int AS sold_count,
                  COALESCE(p.is_active, true) AS is_active,
-                 COALESCE(p.brand, 'SM Crockery') AS brand,
+                 COALESCE(p.brand, 'SF Crockery') AS brand,
                  COALESCE(p.origin, 'Imported') AS origin,
                  COALESCE(p.dishwasher_safe, true) AS dishwasher_safe,
                  COALESCE(p.microwave_safe, true) AS microwave_safe,
@@ -1035,7 +1035,7 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
         Boolean(is_active),
         material || null,
         care_instructions || null,
-        brand || 'SM Crockery',
+        brand || 'SF Crockery',
         origin || 'Imported',
         dishwasher_safe !== undefined ? Boolean(dishwasher_safe) : true,
         microwave_safe !== undefined ? Boolean(microwave_safe) : true,
@@ -1097,7 +1097,7 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
         slug: finalSlug,
         description: description || null,
         short_description: short_description || null,
-        brand: brand || 'SM Crockery',
+        brand: brand || 'SF Crockery',
         origin: origin || 'Imported',
         dishwasher_safe: dishwasher_safe !== undefined ? Boolean(dishwasher_safe) : true,
         microwave_safe: microwave_safe !== undefined ? Boolean(microwave_safe) : true,
@@ -1403,7 +1403,7 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
         slug: finalSlug,
         description: description !== undefined ? description : current.description,
         short_description: short_description !== undefined ? short_description : current.short_description,
-        brand: brand !== undefined ? brand : (current as any).brand || 'SM Crockery',
+        brand: brand !== undefined ? brand : (current as any).brand || 'SF Crockery',
         origin: origin !== undefined ? origin : (current as any).origin || 'Imported',
         dishwasher_safe: dishwasher_safe !== undefined ? Boolean(dishwasher_safe) : (current as any).dishwasher_safe !== false,
         microwave_safe: microwave_safe !== undefined ? Boolean(microwave_safe) : (current as any).microwave_safe !== false,

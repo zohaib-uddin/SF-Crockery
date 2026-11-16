@@ -103,7 +103,7 @@ export const sendMessage = async (req: Request, res: Response): Promise<void> =>
 
       res.status(201).json({
         success: true,
-        message: 'Thank you for reaching out to SM Crockery! Your message has been received and our team will get back to you shortly.',
+        message: 'Thank you for reaching out to SF Crockery! Your message has been received and our team will get back to you shortly.',
         data: createdMessage,
       });
     } else {
@@ -132,7 +132,7 @@ export const sendMessage = async (req: Request, res: Response): Promise<void> =>
 
       res.status(201).json({
         success: true,
-        message: 'Thank you for reaching out to SM Crockery! Your message has been received and our team will get back to you shortly.',
+        message: 'Thank you for reaching out to SF Crockery! Your message has been received and our team will get back to you shortly.',
         data: newMessage,
       });
     }

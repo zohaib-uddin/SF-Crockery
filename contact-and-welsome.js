@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * SM CROCKERY - GOOGLE APPS SCRIPT: CONTACT & WELCOME EMAIL SERVICE (v2)
+ * SF Crockery - GOOGLE APPS SCRIPT: CONTACT & WELCOME EMAIL SERVICE (v2)
  * ============================================================================
  * 
  * Yeh script Support Inquiry Reply aur New User Welcome emails ke liye hai.
@@ -52,7 +52,7 @@ function testSendContactAndWelcomeEmail() {
 function doGet(e) {
   return ContentService.createTextOutput(JSON.stringify({
     status: "ok",
-    service: "SM Crockery Contact & Welcome Email Service",
+    service: "SF Crockery Contact & Welcome Email Service",
     testEmailConfigured: "zohaibuddin127@gmail.com",
     timestamp: new Date().toISOString()
   })).setMimeType(ContentService.MimeType.JSON);
@@ -101,7 +101,7 @@ function doPost(e) {
       action: payload.action || payload.type || "contact_reply",
       customerName: payload.customerName || payload.name || recipientEmail.split("@")[0],
       inquirySubject: payload.inquirySubject || payload.subject || "Support Inquiry",
-      replyMessage: payload.replyMessage || payload.message || payload.reply || "Thank you for contacting SM Crockery.",
+      replyMessage: payload.replyMessage || payload.message || payload.reply || "Thank you for contacting SF Crockery.",
       subject: payload.subject
     });
 
@@ -127,21 +127,21 @@ function executeSendContactOrWelcome(data) {
     var plainBody;
 
     if (action === "welcome") {
-      subject = data.subject || "Welcome to SM Crockery! Elevate Your Dining Experience";
+      subject = data.subject || "Welcome to SF Crockery! Elevate Your Dining Experience";
       htmlBody = generateWelcomeHtml(customerName);
-      plainBody = "Welcome to SM Crockery, " + customerName + "! Discover our exclusive dinnerware and kitchen accessories.";
+      plainBody = "Welcome to SF Crockery, " + customerName + "! Discover our exclusive dinnerware and kitchen accessories.";
     } else {
       var inquirySubject = data.inquirySubject || "Customer Inquiry";
       var replyMessage = data.replyMessage;
-      subject = data.subject || ("Response to your inquiry: " + inquirySubject + " - SM Crockery");
+      subject = data.subject || ("Response to your inquiry: " + inquirySubject + " - SF Crockery");
       htmlBody = generateContactReplyHtml(customerName, inquirySubject, replyMessage);
-      plainBody = "SM Crockery Support Response\n\nDear " + customerName + ",\n\n" + replyMessage + "\n\nBest regards,\nSM Crockery Team";
+      plainBody = "SF Crockery Support Response\n\nDear " + customerName + ",\n\n" + replyMessage + "\n\nBest regards,\nSF Crockery Team";
     }
 
     try {
       GmailApp.sendEmail(recipient, subject, plainBody, {
         htmlBody: htmlBody,
-        name: "SM Crockery"
+        name: "SF Crockery"
       });
     } catch (gmailErr) {
       MailApp.sendEmail({
@@ -149,7 +149,7 @@ function executeSendContactOrWelcome(data) {
         subject: subject,
         body: plainBody,
         htmlBody: htmlBody,
-        name: "SM Crockery"
+        name: "SF Crockery"
       });
     }
 
@@ -170,12 +170,12 @@ function generateContactReplyHtml(customerName, subject, replyMessage) {
   return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
     '<style>body{margin:0;padding:0;background-color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;}.wrapper{width:100%;background:#f8fafc;padding:30px 10px;}.card{max-width:560px;margin:0 auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:30px;}.brand{font-size:24px;font-weight:900;color:#dc2626;}.reply-box{background:#f8fafc;border-left:4px solid #dc2626;padding:16px;margin:18px 0;font-size:14px;white-space:pre-wrap;line-height:1.6;}</style></head>' +
     '<body><div class="wrapper"><div class="card">' +
-      '<div class="brand">SM Crockery</div>' +
+      '<div class="brand">SF Crockery</div>' +
       '<h2 style="font-size:18px;margin-top:16px;color:#0f172a;">Response to: ' + escapeHtml(subject) + '</h2>' +
-      '<p style="font-size:14px;color:#334155;">Dear <strong>' + escapeHtml(customerName) + '</strong>,<br><br>Thank you for contacting SM Crockery Customer Support. In response to your inquiry:</p>' +
+      '<p style="font-size:14px;color:#334155;">Dear <strong>' + escapeHtml(customerName) + '</strong>,<br><br>Thank you for contacting SF Crockery Customer Support. In response to your inquiry:</p>' +
       '<div class="reply-box">' + escapeHtml(replyMessage) + '</div>' +
       '<p style="font-size:13px;color:#64748b;">If you need further help, reply to this email or WhatsApp us at +92 305 7157770.</p>' +
-      '<div style="margin-top:24px;font-size:12px;color:#94a3b8;border-top:1px solid #f1f5f9;padding-top:12px;">&copy; ' + year + ' SM Crockery Pakistan.</div>' +
+      '<div style="margin-top:24px;font-size:12px;color:#94a3b8;border-top:1px solid #f1f5f9;padding-top:12px;">&copy; ' + year + ' SF Crockery Pakistan.</div>' +
     '</div></div></body></html>';
 }
 
@@ -184,10 +184,10 @@ function generateWelcomeHtml(customerName) {
   return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
     '<style>body{margin:0;padding:0;background-color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;}.wrapper{width:100%;background:#f8fafc;padding:30px 10px;}.card{max-width:560px;margin:0 auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:30px;}.brand{font-size:24px;font-weight:900;color:#dc2626;}</style></head>' +
     '<body><div class="wrapper"><div class="card">' +
-      '<div class="brand">SM Crockery</div>' +
-      '<h2 style="font-size:20px;color:#0f172a;margin-top:16px;">Welcome to SM Crockery! &#127881;</h2>' +
+      '<div class="brand">SF Crockery</div>' +
+      '<h2 style="font-size:20px;color:#0f172a;margin-top:16px;">Welcome to SF Crockery! &#127881;</h2>' +
       '<p style="font-size:14px;color:#475569;line-height:1.6;">Dear <strong>' + escapeHtml(customerName) + '</strong>,<br><br>Welcome to Pakistan\'s premier crockery destination! Discover dinner sets, luxury cutlery, and organizers delivered safely to your doorstep.</p>' +
-      '<div style="margin-top:24px;font-size:12px;color:#94a3b8;border-top:1px solid #f1f5f9;padding-top:12px;">WhatsApp Helpline: +92 305 7157770<br>&copy; ' + year + ' SM Crockery Pakistan.</div>' +
+      '<div style="margin-top:24px;font-size:12px;color:#94a3b8;border-top:1px solid #f1f5f9;padding-top:12px;">WhatsApp Helpline: +92 305 7157770<br>&copy; ' + year + ' SF Crockery Pakistan.</div>' +
     '</div></div></body></html>';
 }
 

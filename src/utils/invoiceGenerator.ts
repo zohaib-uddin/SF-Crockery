@@ -237,7 +237,7 @@ const fetchImageAsDataUrl = async (rawUrl?: string): Promise<string | null> => {
 };
 
 /**
- * Generates and triggers high-quality PDF invoice download for SM Crockery orders.
+ * Generates and triggers high-quality PDF invoice download for SF Crockery orders.
  */
 export const downloadOrderInvoicePdf = async (rawOrder: InvoiceData | any): Promise<void> => {
   const order = normalizeInvoiceInput(rawOrder);
@@ -266,13 +266,12 @@ export const downloadOrderInvoicePdf = async (rawOrder: InvoiceData | any): Prom
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
-  doc.text('SM CROCKERY PAKISTAN', margin + 6, y + 10);
+  doc.text('SF Crockery PAKISTAN', margin + 6, y + 10);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(203, 213, 225); // slate-300
   doc.text('Premium Kitchenware, Dinner Sets & Dining Accessories', margin + 6, y + 16);
-  doc.text('WhatsApp: +92 305 7157770 | sales@smcrockery.pk', margin + 6, y + 21);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
@@ -585,7 +584,7 @@ export const downloadOrderInvoicePdf = async (rawOrder: InvoiceData | any): Prom
   doc.setFontSize(7.5);
   doc.setTextColor(148, 163, 184);
   doc.text(
-    `SM Crockery Pakistan © ${new Date().getFullYear()} · Official Computer-Generated Invoice · No signature required`,
+    `SF Crockery Pakistan © ${new Date().getFullYear()} · Official Computer-Generated Invoice · No signature required`,
     pageWidth / 2,
     y,
     { align: 'center' }

@@ -25,7 +25,7 @@ export const fallbackProfiles = new Map<string, any>([
     'admin@smcrockery.pk',
     {
       id: '00000000-0000-0000-0000-000000000001',
-      full_name: 'SM Crockery Administrator',
+      full_name: 'SF Crockery Administrator',
       email: 'admin@smcrockery.pk',
       phone: '+92 305 7157770',
       password: bcrypt.hashSync('admin123', 10),
@@ -38,7 +38,7 @@ export const fallbackProfiles = new Map<string, any>([
     'admin@smcrockery.com',
     {
       id: '00000000-0000-0000-0000-000000000001',
-      full_name: 'SM Crockery Administrator',
+      full_name: 'SF Crockery Administrator',
       email: 'admin@smcrockery.com',
       phone: '+92 305 7157770',
       password: bcrypt.hashSync('admin123', 10),
@@ -523,7 +523,7 @@ export const getUserProfile = async (req: AuthenticatedRequest, res: Response): 
           success: true,
           user: {
             id: userId,
-            fullName: 'SM Crockery Customer',
+            fullName: 'SF Crockery Customer',
             email: req.user?.email || 'customer@smcrockery.pk',
             phone: '+92 305 7157770',
             role: 'customer',
@@ -708,8 +708,8 @@ export const updateUserProfile = async (req: AuthenticatedRequest, res: Response
       if (!userEntry) {
         userEntry = {
           id: userId,
-          full_name: 'SM Crockery Customer',
-          name: 'SM Crockery Customer',
+          full_name: 'SF Crockery Customer',
+          name: 'SF Crockery Customer',
           email: req.user?.email || 'customer@smcrockery.pk',
           phone: '+92 300 1234567',
           address: 'Karachi, Pakistan',
@@ -811,7 +811,7 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
         const emailHtml = generatePasswordResetEmailHtml(resetLink);
         await sendEmail(
           user.email,
-          'SM Crockery - Password Reset Request',
+          'SF Crockery - Password Reset Request',
           emailHtml,
           {
             type: 'forgot_password',
@@ -835,7 +835,7 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
       const emailHtml = generatePasswordResetEmailHtml(resetLink);
       await sendEmail(
         normalizedEmail,
-        'SM Crockery - Password Reset Request',
+        'SF Crockery - Password Reset Request',
         emailHtml,
         {
           type: 'forgot_password',

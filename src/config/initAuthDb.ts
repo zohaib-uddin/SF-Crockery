@@ -161,7 +161,7 @@ export async function initAuthSchema(): Promise<void> {
     await executeSql(
       client,
       `INSERT INTO users (name, email, password, role, phone)
-       VALUES ('SM Crockery Administrator', 'admin@smcrockery.pk', '${adminHashedPw}', 'admin', '+92 305 7157770')
+       VALUES ('SF Crockery Administrator', 'admin@smcrockery.pk', '${adminHashedPw}', 'admin', '+92 305 7157770')
        ON CONFLICT (email) DO UPDATE
        SET role = 'admin', password = EXCLUDED.password;`,
       'sync admin in users'
@@ -169,7 +169,7 @@ export async function initAuthSchema(): Promise<void> {
     await executeSql(
       client,
       `INSERT INTO public.profiles (full_name, email, password, role, phone)
-       VALUES ('SM Crockery Administrator', 'admin@smcrockery.pk', '${adminHashedPw}', 'admin', '+92 305 7157770')
+       VALUES ('SF Crockery Administrator', 'admin@smcrockery.pk', '${adminHashedPw}', 'admin', '+92 305 7157770')
        ON CONFLICT (email) DO UPDATE
        SET role = 'admin', password = EXCLUDED.password;`,
       'sync admin in profiles'

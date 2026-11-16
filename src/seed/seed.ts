@@ -17,7 +17,7 @@ export async function seedDatabase() {
   const isFresh = process.argv.includes('--fresh') || process.argv.includes('-f');
 
   try {
-    console.log('🚀 Starting SM Crockery Database Migration & Seeding...\n');
+    console.log('🚀 Starting SF Crockery Database Migration & Seeding...\n');
 
     await client.query('BEGIN');
 
@@ -581,7 +581,7 @@ export async function seedDatabase() {
 
     const usersData = [
       {
-        name: 'SM Crockery Administrator',
+        name: 'SF Crockery Administrator',
         email: 'admin@smcrockery.pk',
         password: hashedAdminPassword,
         role: 'admin',
@@ -590,7 +590,7 @@ export async function seedDatabase() {
         city: 'Karachi',
       },
       {
-        name: 'SM Crockery Administrator',
+        name: 'SF Crockery Administrator',
         email: 'admin@smcrockery.com',
         password: hashedAdminPassword,
         role: 'admin',
@@ -736,7 +736,7 @@ export async function seedDatabase() {
     }
 
     await client.query('COMMIT');
-    console.log('\n🎉 SM Crockery Database seeding completed successfully!\n');
+    console.log('\n🎉 SF Crockery Database seeding completed successfully!\n');
 
     // Display counts summary
     const [cats, prods, usrs, ords] = await Promise.all([

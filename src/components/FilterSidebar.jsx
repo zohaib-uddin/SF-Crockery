@@ -3,7 +3,7 @@ import { X, RotateCcw, Check, SlidersHorizontal } from 'lucide-react';
 import { useStore } from '../store/useStore.ts';
 
 const BRANDS = [
-  { name: 'SM Crockery', count: 1818 },
+  { name: 'SF Crockery', count: 1818 },
   { name: 'Limon Collection', count: 340 },
   { name: 'Prestige Kitchen', count: 215 },
   { name: 'Vista Melamine', count: 180 },
@@ -40,11 +40,11 @@ export const FilterSidebar = ({ isOpen = false, onClose = () => {} }) => {
   const dynamicBrands = React.useMemo(() => {
     const counts = {};
     (products || []).forEach((p) => {
-      const b = p.brand || 'SM Crockery';
+      const b = p.brand || 'SF Crockery';
       counts[b] = (counts[b] || 0) + 1;
     });
     const list = Object.entries(counts).map(([name, count]) => ({ name, count }));
-    return list.length > 0 ? list : [{ name: 'SM Crockery', count: (products || []).length }];
+    return list.length > 0 ? list : [{ name: 'SF Crockery', count: (products || []).length }];
   }, [products]);
 
   const handlePriceApply = (e) => {

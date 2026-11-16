@@ -106,7 +106,7 @@ export const sendOtp = async (req: Request, res: Response): Promise<void> => {
     const emailHtml = generateOtpEmailHtml(otpCode, purposeTitle);
     await sendEmail(
       normalizedEmail,
-      `${otpCode} is your ${purposeTitle} - SM Crockery`,
+      `${otpCode} is your ${purposeTitle} - SF Crockery`,
       emailHtml,
       {
         type: 'otp',
