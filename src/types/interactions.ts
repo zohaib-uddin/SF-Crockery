@@ -25,6 +25,9 @@ export interface Notification {
   title: string;
   message: string;
   is_read: boolean;
+  read_at?: string | null;
+  link?: string | null;
+  metadata?: any;
   created_at?: string;
 }
 

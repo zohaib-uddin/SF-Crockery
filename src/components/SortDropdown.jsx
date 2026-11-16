@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, ArrowUpDown } from 'lucide-react';
 import { useStore } from '../store/useStore.ts';
 
-export const SORT_OPTIONS = [
+const SORT_OPTIONS = [
   { id: 'featured', label: 'Featured Product' },
   { id: 'newest', label: 'New Arrivals' },
   { id: 'price-low', label: 'Price (Low - High)' },

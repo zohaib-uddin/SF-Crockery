@@ -1,48 +1,64 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ChevronDown, MapPin, Phone, MessageSquare } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ChevronDown } from 'lucide-react';
 import { BrandLogo } from './BrandLogo.tsx';
+import { useStore } from '../store/useStore.ts';
 
 export const Footer: React.FC = () => {
   const [seoExpanded, setSeoExpanded] = useState(false);
+  const navigate = useNavigate();
+  const { categories, setSelectedCategory, user } = useStore();
+
+  // First 6 dynamic categories added in the catalog
+  const topCategories = (categories || []).slice(0, 6);
+
+  const handleCategoryClick = (categoryName: string) => {
+    setSelectedCategory(categoryName);
+    navigate('/');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
-    <footer className="bg-white border-t border-gray-200 mt-16 pt-10 text-gray-700">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        {/* SEO Editorial / Informational Block (Matching the reference screenshot exactly) */}
-        <div className="pb-10 border-b border-gray-200">
-          <h2 className="text-xl font-bold text-gray-900 mb-2">Kitchen & Dining:</h2>
-          <div className="text-xs text-gray-600 leading-relaxed max-w-5xl space-y-2">
+    <footer className="bg-white border-t border-gray-200 mt-10 pt-6 text-gray-700">
+      <div className="w-full px-3 sm:px-5">
+        {/* Compact Store Editorial Block */}
+        <div className="pb-5 border-b border-gray-200">
+          <h2 className="text-base font-bold text-gray-900 mb-1.5">Kitchen & Dining:</h2>
+          <div className="text-xs text-gray-600 leading-relaxed space-y-1.5">
             <p>
-              Who likes to work in a messy kitchen? No one. We prefer messing it up while cooking a delicious meal, but even after that we want to put things right back in their place. It creates a peaceful and inspiring atmosphere when everything is neatly organized in the house, especially in the kitchen. <strong>SM Crockery</strong> has all the kitchen & dining accessories in Pakistan to help you maintain and beautify your cooking and dining spaces.
+              <strong>SM Crockery</strong> brings premium tableware, dinner sets, glassware, and kitchen organizers across Pakistan with safe packaging and reliable delivery.
             </p>
             {seoExpanded && (
-              <p className="animate-in fade-in duration-300">
-                Kitchen accessories and premium crockery are necessarily required for orderly managing your everyday home life. From luxury porcelain dinnerware, high-grade gold electroplated stainless steel cutlery, airtight borosilicate glass jars to handcrafted wooden egg holders and fruit platters, SM Crockery brings you durable, food-grade, aesthetic tableware with fast nationwide home delivery across Karachi, Lahore, Islamabad, and all cities in Pakistan.
+              <p>
+                From porcelain dinnerware and stainless steel cutlery to airtight borosilicate storage jars and serving trays, explore durable, food-grade essentials delivered nationwide to Karachi, Lahore, Islamabad, and beyond.
               </p>
             )}
           </div>
           <button
+            type="button"
             onClick={() => setSeoExpanded(!seoExpanded)}
-            className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-gray-800 hover:text-red-600 transition-colors cursor-pointer"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-gray-800 hover:text-red-600 transition-colors cursor-pointer"
           >
             <span>{seoExpanded ? 'Read less' : 'Read more'}</span>
             <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${seoExpanded ? 'rotate-180' : ''}`} />
           </button>
         </div>
 
-        {/* Multi-Column Main Footer */}
-        <div className="py-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-12">
-          {/* Column 1: Brand Info & Contact Address */}
-          <div className="space-y-4">
+        {/* Full-Width 4-Column Main Footer (Flush Left to Right) */}
+        <div className="py-7 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
+          {/* Column 1: Brand & Social Links (Facebook, Instagram, TikTok — No Address, WhatsApp, or Phone) */}
+          <div className="space-y-3">
             <BrandLogo size="md" />
+            <p className="text-xs text-gray-500 leading-relaxed max-w-xs">
+              Curated kitchenware, fine porcelain dinner sets, and dining essentials delivered nationwide.
+            </p>
 
-            {/* Social Icons */}
-            <div className="flex items-center gap-3 pt-1 text-gray-800">
+            {/* Social Links: Facebook, Instagram, TikTok */}
+            <div className="flex items-center gap-2.5 pt-1 text-gray-800">
               <a
                 href="https://facebook.com"
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 aria-label="Facebook"
                 className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-black hover:text-white transition-colors"
               >
@@ -53,7 +69,7 @@ export const Footer: React.FC = () => {
               <a
                 href="https://instagram.com"
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 aria-label="Instagram"
                 className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-black hover:text-white transition-colors"
               >
@@ -62,42 +78,25 @@ export const Footer: React.FC = () => {
                 </svg>
               </a>
               <a
-                href="https://wa.me/923057157770"
+                href="https://tiktok.com"
                 target="_blank"
-                rel="noreferrer"
-                aria-label="WhatsApp"
-                className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center hover:bg-emerald-600 hover:text-white transition-colors"
+                rel="noopener noreferrer"
+                aria-label="TikTok"
+                className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-black hover:text-white transition-colors"
               >
-                <MessageSquare className="w-4 h-4" />
+                <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                  <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+                </svg>
               </a>
-            </div>
-
-            <div className="text-xs text-gray-600 space-y-2 pt-2">
-              <div>
-                <strong className="block text-gray-900 font-semibold mb-0.5">Address:</strong>
-                <span>Dhedhi Business Avenue, SITE AREA, Karachi, Pakistan</span>
-              </div>
-              <div>
-                <strong className="block text-gray-900 font-semibold mb-0.5">Whatsapp:</strong>
-                <a href="https://wa.me/923057157770" className="hover:text-red-600 font-medium">
-                  +92-305-7157770
-                </a>
-              </div>
-              <div>
-                <strong className="block text-gray-900 font-semibold mb-0.5">Phone-No:</strong>
-                <a href="tel:02138381018" className="hover:text-red-600 font-medium">
-                  021-38381018
-                </a>
-              </div>
             </div>
           </div>
 
           {/* Column 2: Quick Links */}
           <div>
-            <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4">
+            <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3">
               Quick Links
             </h3>
-            <ul className="space-y-2.5 text-xs text-gray-600">
+            <ul className="space-y-2 text-xs text-gray-600">
               <li>
                 <Link to="/" className="hover:text-red-600 transition-colors">Home</Link>
               </li>
@@ -105,7 +104,7 @@ export const Footer: React.FC = () => {
                 <Link to="/about" className="hover:text-red-600 transition-colors">About Us</Link>
               </li>
               <li>
-                <Link to="/login" className="hover:text-red-600 transition-colors">Account</Link>
+                <Link to={user ? '/account' : '/login'} className="hover:text-red-600 transition-colors">Account</Link>
               </li>
               <li>
                 <Link to="/contact" className="hover:text-red-600 transition-colors">Contact Us</Link>
@@ -119,53 +118,47 @@ export const Footer: React.FC = () => {
             </ul>
           </div>
 
-          {/* Column 3: Product Categories */}
+          {/* Column 3: Dynamic Product Categories (First 6 Categories) */}
           <div>
-            <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4">
+            <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3">
               Product Categories
             </h3>
-            <ul className="space-y-2.5 text-xs text-gray-600">
-              <li>
-                <Link to="/" className="hover:text-red-600 transition-colors">Made in Pakistan</Link>
-              </li>
-              <li>
-                <Link to="/" className="hover:text-red-600 transition-colors">Exclusive Dinnerware Collection</Link>
-              </li>
-              <li>
-                <Link to="/" className="hover:text-red-600 transition-colors">Cookware & Pots</Link>
-              </li>
-              <li>
-                <Link to="/" className="hover:text-red-600 transition-colors">Kitchen & Dining</Link>
-              </li>
-              <li>
-                <Link to="/" className="hover:text-red-600 transition-colors">Storage & Organizers</Link>
-              </li>
-              <li>
-                <Link to="/" className="hover:text-red-600 transition-colors">Clearance & Sale Items</Link>
-              </li>
+            <ul className="space-y-2 text-xs text-gray-600">
+              {topCategories.length > 0 ? (
+                topCategories.map((cat: any) => (
+                  <li key={cat.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleCategoryClick(cat.name)}
+                      className="text-left hover:text-red-600 transition-colors cursor-pointer"
+                    >
+                      {cat.name}
+                    </button>
+                  </li>
+                ))
+              ) : (
+                <li>
+                  <Link to="/" className="hover:text-red-600 transition-colors">All Categories</Link>
+                </li>
+              )}
             </ul>
           </div>
 
           {/* Column 4: Our Mission */}
           <div>
-            <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4">
+            <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3">
               Our Mission
             </h3>
-            <div className="text-xs text-gray-600 leading-relaxed space-y-3">
-              <p>
-                Our Mission is to fulfill Customers Shopping needs with imported and local premium crockery products through SM Crockery Online Shopping in Pakistan.
-              </p>
-              <p>
-                Retail, Corporate Network & We are always looking to improve our service to customers and this means listening to what our customers want.
-              </p>
-            </div>
+            <p className="text-xs text-gray-600 leading-relaxed">
+              Our Mission is to fulfill customer shopping needs with quality imported and local crockery across Pakistan while continuously improving service and care.
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Bottom Sub-Footer Bar */}
-      <div className="bg-black text-white text-xs py-4 px-4 sm:px-6">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+      {/* Bottom Sub-Footer Bar (Full Width Flush Left to Right) */}
+      <div className="bg-black text-white text-xs py-3.5 px-3 sm:px-5">
+        <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
           <p className="text-gray-400">
             © 2026 SM Crockery. All Rights Reserved
           </p>

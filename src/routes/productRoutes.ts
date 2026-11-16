@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   getProducts,
   getProductById,
+  getProductStats,
   createProduct,
   updateProduct,
   deleteProduct,
@@ -165,6 +166,7 @@ router.get('/', getProducts);
  *       404:
  *         description: Product not found
  */
+router.get('/:id/stats', getProductStats);
 router.get('/:id', getProductById);
 
 /**

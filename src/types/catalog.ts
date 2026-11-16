@@ -41,8 +41,14 @@ export interface Product {
   category_slug?: string | null;
   images: string[];
   material?: string | null;
+  brand?: string | null;
+  origin?: string | null;
+  dishwasher_safe?: boolean;
+  microwave_safe?: boolean;
+  key_highlights?: string[] | null;
   care_instructions?: string | null;
   stock_quantity: number;
+  sold_count?: number;
   is_bestseller: boolean;
   is_featured: boolean;
   rating?: number | string;
@@ -66,6 +72,11 @@ export interface CreateProductDTO {
   is_featured?: boolean;
   is_active?: boolean;
   material?: string;
+  brand?: string;
+  origin?: string;
+  dishwasher_safe?: boolean;
+  microwave_safe?: boolean;
+  key_highlights?: string[];
   care_instructions?: string;
 }
 
@@ -83,6 +94,11 @@ export interface UpdateProductDTO {
   is_featured?: boolean;
   is_active?: boolean;
   material?: string;
+  brand?: string;
+  origin?: string;
+  dishwasher_safe?: boolean;
+  microwave_safe?: boolean;
+  key_highlights?: string[];
   care_instructions?: string;
 }
 

@@ -236,6 +236,83 @@ export const updateAdminMessage = async (
 };
 
 /**
+ * POST /api/admin/messages/:id/reply
+ * Admin Only: Send reply email to customer and mark message as replied.
+ */
+export const replyAdminMessage = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const messageId = parseInt(req.params.id, 10);
+    const { replyMessage, subject } = req.body;
+
+    if (isNaN(messageId) || messageId <= 0) {
+      res.status(400).json({ success: false, message: 'Valid message ID is required.' });
+      return;
+    }
+
+    if (!replyMessage || typeof replyMessage !== 'string' || !replyMessage.trim()) {
+      res.status(400).json({ success: false, message: 'Reply message cannot be empty.' });
+      return;
+    }
+
+    let customerEmail = '';
+    let customerName = 'Valued Customer';
+    let originalSubject = 'Your Inquiry with SM Crockery';
+
+    if (!isDbPlaceholder()) {
+      const msgRes = await pool.query('SELECT name, email, subject FROM public.messages WHERE id = $1', [messageId]);
+      if (msgRes.rows.length === 0) {
+        res.status(404).json({ success: false, message: 'Message not found.' });
+        return;
+      }
+      customerEmail = msgRes.rows[0].email;
+      customerName = msgRes.rows[0].name || customerName;
+      originalSubject = msgRes.rows[0].subject || originalSubject;
+
+      // Update message status
+      await pool.query(
+        'UPDATE public.messages SET replied = true, is_read = true WHERE id = $1',
+        [messageId]
+      );
+    } else {
+      const msg = fallbackMessages.find((m) => m.id === messageId);
+      if (!msg) {
+        res.status(404).json({ success: false, message: 'Message not found.' });
+        return;
+      }
+      customerEmail = msg.email;
+      customerName = msg.name || customerName;
+      originalSubject = msg.subject || originalSubject;
+      msg.replied = true;
+      msg.is_read = true;
+    }
+
+    const emailSubject = subject || `Re: ${originalSubject}`;
+    const { sendEmail, generateContactReplyEmailHtml } = await import('../utils/emailService.ts');
+    const html = generateContactReplyEmailHtml(originalSubject, replyMessage.trim(), customerName);
+
+    await sendEmail(customerEmail, emailSubject, html, {
+      type: 'contact_reply',
+      extraPayload: {
+        inquirySubject: originalSubject,
+        replyMessage: replyMessage.trim(),
+        customerName,
+      },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `Reply email successfully dispatched to ${customerEmail}.`,
+    });
+  } catch (error: any) {
+    console.error('❌ Error in replyAdminMessage:', error);
+    res.status(500).json({ success: false, message: 'Failed to send reply email.' });
+  }
+};
+
+/**
  * DELETE /api/admin/messages/:id
  * Admin Only: Remove message.
  */
@@ -294,3 +371,5 @@ export const deleteAdminMessage = async (
     });
   }
 };
+
+

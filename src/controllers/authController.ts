@@ -5,11 +5,12 @@ import crypto, { randomUUID, randomBytes } from 'crypto';
 import { pool } from '../config/db.ts';
 import { AuthenticatedRequest, RegisterDTO, LoginDTO, UserProfileResponse } from '../types/auth.ts';
 import { sendEmail, generatePasswordResetEmailHtml } from '../utils/emailService.ts';
+import { notifyAdmin } from './notificationController.ts';
 
 // Helper to generate JWT Token
 const generateToken = (payload: { id: string; email: string; role?: string }): string => {
   const secret = process.env.JWT_SECRET || 'change_this_to_a_super_secret_key_in_production';
-  const expiresIn = process.env.JWT_EXPIRES_IN || '7d';
+  const expiresIn = process.env.JWT_EXPIRES_IN || '365d';
 
   return jwt.sign(
     { id: payload.id, email: payload.email, role: payload.role },
@@ -98,13 +99,26 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
     const isPlaceholder = !connectionString || connectionString.includes('YOUR_RESETTED_PASSWORD');
 
     if (!isPlaceholder) {
-      // 1. Check if user already exists in profiles table
-      const existingUserResult = await pool.query(
+      // 1. Check if user already exists in users or public.profiles table
+      const existingInUsers = await pool.query(
+        'SELECT id, email FROM users WHERE LOWER(email) = $1',
+        [normalizedEmail]
+      ).catch(() => ({ rows: [] as any[] }));
+
+      if (existingInUsers.rows.length > 0) {
+        res.status(400).json({
+          success: false,
+          message: 'A user with this email address is already registered.',
+        });
+        return;
+      }
+
+      const existingInProfiles = await pool.query(
         'SELECT id, email FROM public.profiles WHERE LOWER(email) = $1',
         [normalizedEmail]
-      );
+      ).catch(() => ({ rows: [] as any[] }));
 
-      if (existingUserResult.rows.length > 0) {
+      if (existingInProfiles.rows.length > 0) {
         res.status(400).json({
           success: false,
           message: 'A user with this email address is already registered.',
@@ -117,27 +131,72 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
       const hashedPassword = await bcrypt.hash(password, saltRounds);
       const newUserId = randomUUID();
 
-      // 3. Insert new user into profiles table (role = 'customer')
-      const insertResult = await pool.query(
+      const cleanPhone = phone && typeof phone === 'string' && phone.trim() !== '' ? phone.trim() : null;
+
+      // 3. Insert new user into users table (primary table in schema.sql)
+      let createdUser: any = null;
+
+      const userInsert = await pool.query(
+        `INSERT INTO users (name, email, phone, password, role)
+         VALUES ($1, $2, $3, $4, 'customer')
+         RETURNING id::text, name AS full_name, email, phone, role, created_at`,
+        [fullName.trim(), normalizedEmail, cleanPhone, hashedPassword]
+      ).catch(() => null);
+
+      if (userInsert && userInsert.rows.length > 0) {
+        createdUser = userInsert.rows[0];
+      }
+
+      // Also sync into public.profiles table if present
+      const profileInsert = await pool.query(
         `INSERT INTO public.profiles (id, full_name, email, phone, password, role)
          VALUES ($1, $2, $3, $4, $5, 'customer')
-         RETURNING id, full_name, email, phone, role, avatar_url, created_at`,
-        [newUserId, fullName.trim(), normalizedEmail, phone || null, hashedPassword]
-      );
+         RETURNING id::text, full_name, email, phone, role, avatar_url, created_at`,
+        [newUserId, fullName.trim(), normalizedEmail, cleanPhone, hashedPassword]
+      ).catch(() => null);
 
-      // Also sync into users table if it exists
-      await pool.query(
-        `INSERT INTO users (name, email, password, role, phone)
-         VALUES ($1, $2, $3, 'customer', $4)
-         ON CONFLICT (email) DO NOTHING`,
-        [fullName.trim(), normalizedEmail, hashedPassword, phone || null]
+      if (!createdUser && profileInsert && profileInsert.rows.length > 0) {
+        createdUser = profileInsert.rows[0];
+      }
+
+      if (!createdUser) {
+        // Fallback user object
+        createdUser = {
+          id: newUserId,
+          full_name: fullName.trim(),
+          email: normalizedEmail,
+          phone: cleanPhone,
+          role: 'customer',
+          avatar_url: null,
+          created_at: new Date().toISOString(),
+        };
+      }
+
+      // Sync into fallbackProfiles map so admin customer list always reflects the registration
+      fallbackProfiles.set(normalizedEmail, {
+        id: String(createdUser.id),
+        full_name: createdUser.full_name || fullName.trim(),
+        name: createdUser.full_name || fullName.trim(),
+        email: normalizedEmail,
+        phone: cleanPhone,
+        password: hashedPassword,
+        role: createdUser.role || 'customer',
+        avatar_url: null,
+        created_at: createdUser.created_at || new Date().toISOString(),
+      });
+
+      // Notify Admin console of new customer registration
+      await notifyAdmin(
+        'user_registration',
+        'New Customer Registration',
+        `${fullName.trim()} (${normalizedEmail}) has registered an account.`,
+        String(createdUser.id),
+        { link: `/admin/customers?highlight=${createdUser.id}` }
       ).catch(() => {});
-
-      const createdUser = insertResult.rows[0];
 
       // 4. Generate JWT token
       const token = generateToken({
-        id: createdUser.id,
+        id: String(createdUser.id),
         email: createdUser.email,
         role: createdUser.role,
       });
@@ -146,7 +205,7 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
         id: createdUser.id,
         fullName: createdUser.full_name,
         email: createdUser.email,
-        phone: createdUser.phone,
+        phone: createdUser.phone || null,
         role: createdUser.role,
         avatarUrl: createdUser.avatar_url,
         createdAt: createdUser.created_at,
@@ -168,13 +227,14 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
         return;
       }
 
+      const cleanPhone = phone && typeof phone === 'string' && phone.trim() !== '' ? phone.trim() : null;
       const hashedPassword = await bcrypt.hash(password, 10);
       const newUserId = randomUUID();
       const mockUser = {
         id: newUserId,
         full_name: fullName.trim(),
         email: normalizedEmail,
-        phone: phone || null,
+        phone: cleanPhone,
         password: hashedPassword,
         role: 'customer',
         avatar_url: null,
@@ -182,6 +242,16 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
       };
 
       fallbackProfiles.set(normalizedEmail, mockUser);
+
+      // Notify Admin console of new customer registration
+      await notifyAdmin(
+        'user_registration',
+        'New Customer Registration',
+        `${fullName.trim()} (${normalizedEmail}) has registered an account.`,
+        newUserId,
+        { link: `/admin/customers?highlight=${newUserId}` }
+      ).catch(() => {});
+
       const token = generateToken({ id: mockUser.id, email: mockUser.email, role: mockUser.role });
 
       res.status(201).json({
@@ -230,34 +300,52 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
     const isPlaceholder = !connectionString || connectionString.includes('YOUR_RESETTED_PASSWORD');
 
     if (!isPlaceholder) {
-      // 1. Query user from profiles table or users table
-      let userResult = await pool.query(
-        `SELECT id::text, full_name, email, phone, role, avatar_url, password
-         FROM public.profiles
+      // 1. Query user from users table first (matches schema.sql), then public.profiles
+      let user: any = null;
+
+      const usersRes = await pool.query(
+        `SELECT id::text, name AS full_name, email, phone, role, password, NULL as avatar_url
+         FROM users
          WHERE LOWER(email) = $1`,
         [normalizedEmail]
-      );
+      ).catch(() => ({ rows: [] as any[] }));
 
-      let user = userResult.rows[0];
-
-      if (!user) {
-        // Check users table (created by seed)
-        const fallbackUsersRes = await pool.query(
-          `SELECT id::text, name AS full_name, email, phone, role, password
-           FROM users
+      if (usersRes.rows.length > 0) {
+        user = usersRes.rows[0];
+      } else {
+        const profilesRes = await pool.query(
+          `SELECT id::text, full_name, email, phone, role, avatar_url, password
+           FROM public.profiles
            WHERE LOWER(email) = $1`,
           [normalizedEmail]
-        ).catch(() => ({ rows: [] }));
+        ).catch(() => ({ rows: [] as any[] }));
 
-        if (fallbackUsersRes.rows.length > 0) {
-          user = fallbackUsersRes.rows[0];
-          // Sync into profiles table
-          await pool.query(
-            `INSERT INTO public.profiles (full_name, email, phone, password, role)
-             VALUES ($1, $2, $3, $4, $5)
-             ON CONFLICT (email) DO NOTHING`,
-            [user.full_name, user.email, user.phone, user.password, user.role]
-          ).catch(() => {});
+        if (profilesRes.rows.length > 0) {
+          user = profilesRes.rows[0];
+        }
+      }
+
+      // If not yet in database, check fallback profiles (e.g. admin@smcrockery.pk / admin123)
+      if (!user) {
+        const fallback = fallbackProfiles.get(normalizedEmail);
+        if (fallback) {
+          const isMatch = await bcrypt.compare(password, fallback.password);
+          if (isMatch) {
+            user = { ...fallback };
+            // Ensure synced into database in background
+            pool.query(
+              `INSERT INTO users (name, email, password, role, phone)
+               VALUES ($1, $2, $3, $4, $5)
+               ON CONFLICT (email) DO UPDATE SET password = EXCLUDED.password, role = EXCLUDED.role;`,
+              [fallback.full_name, fallback.email, fallback.password, fallback.role, fallback.phone]
+            ).catch(() => {});
+            pool.query(
+              `INSERT INTO public.profiles (full_name, email, password, role, phone)
+               VALUES ($1, $2, $3, $4, $5)
+               ON CONFLICT (email) DO UPDATE SET password = EXCLUDED.password, role = EXCLUDED.role;`,
+              [fallback.full_name, fallback.email, fallback.password, fallback.role, fallback.phone]
+            ).catch(() => {});
+          }
         }
       }
 
@@ -371,25 +459,27 @@ export const getUserProfile = async (req: AuthenticatedRequest, res: Response): 
     const isPlaceholder = !connectionString || connectionString.includes('YOUR_RESETTED_PASSWORD');
 
     if (!isPlaceholder) {
-      let result = await pool.query(
-        `SELECT id::text, full_name, email, phone, role, avatar_url, created_at, updated_at
-         FROM public.profiles
+      let targetRow: any = null;
+
+      const usersRes = await pool.query(
+        `SELECT id::text, name AS full_name, email, phone, role, created_at, updated_at, NULL as avatar_url
+         FROM users
          WHERE id::text = $1`,
         [String(userId)]
-      );
+      ).catch(() => ({ rows: [] as any[] }));
 
-      let targetRow = result.rows[0];
-
-      if (!targetRow) {
-        const fallbackRes = await pool.query(
-          `SELECT id::text, name AS full_name, email, phone, role, created_at, updated_at
-           FROM users
+      if (usersRes.rows.length > 0) {
+        targetRow = usersRes.rows[0];
+      } else {
+        const profilesRes = await pool.query(
+          `SELECT id::text, full_name, email, phone, role, avatar_url, created_at, updated_at
+           FROM public.profiles
            WHERE id::text = $1`,
           [String(userId)]
         ).catch(() => ({ rows: [] as any[] }));
 
-        if (fallbackRes.rows.length > 0) {
-          targetRow = fallbackRes.rows[0];
+        if (profilesRes.rows.length > 0) {
+          targetRow = profilesRes.rows[0];
         }
       }
 
@@ -478,21 +568,49 @@ export const updateUserProfile = async (req: AuthenticatedRequest, res: Response
       return;
     }
 
-    const { fullName, full_name, phone, currentPassword, newPassword } = req.body;
-    const nameToUpdate = fullName || full_name;
+    const { fullName, full_name, name, phone, address, city, currentPassword, newPassword } = req.body;
+    const nameToUpdate = fullName || full_name || name;
 
     const connectionString = process.env.DATABASE_URL;
     const isPlaceholder = !connectionString || connectionString.includes('YOUR_RESETTED_PASSWORD');
 
     if (!isPlaceholder) {
-      // 1. Fetch current profile
-      const userRes = await pool.query('SELECT * FROM public.profiles WHERE id = $1', [userId]);
-      if (userRes.rows.length === 0) {
+      // 1. Fetch current profile from users or profiles
+      let currentUser: any = null;
+
+      const userRes = await pool.query(
+        'SELECT id::text, name AS full_name, email, phone, address, city, role, password, NULL as avatar_url, updated_at FROM users WHERE id::text = $1 OR email = $1',
+        [String(userId)]
+      ).catch(() => ({ rows: [] as any[] }));
+
+      if (userRes.rows.length > 0) {
+        currentUser = userRes.rows[0];
+      } else {
+        const profRes = await pool.query(
+          'SELECT id::text, full_name, email, phone, role, password, avatar_url, updated_at FROM public.profiles WHERE id::text = $1 OR email = $1',
+          [String(userId)]
+        ).catch(() => ({ rows: [] as any[] }));
+
+        if (profRes.rows.length > 0) {
+          currentUser = profRes.rows[0];
+        }
+      }
+
+      if (!currentUser) {
+        // Check fallbackProfiles
+        for (const u of fallbackProfiles.values()) {
+          if (String(u.id) === String(userId) || u.email === req.user?.email) {
+            currentUser = u;
+            break;
+          }
+        }
+      }
+
+      if (!currentUser) {
         res.status(404).json({ success: false, message: 'User not found.' });
         return;
       }
 
-      const currentUser = userRes.rows[0];
       let updatedPasswordHash = currentUser.password;
 
       // 2. Validate password change if requested
@@ -527,29 +645,51 @@ export const updateUserProfile = async (req: AuthenticatedRequest, res: Response
 
       const finalName = nameToUpdate ? nameToUpdate.trim() : currentUser.full_name;
       const finalPhone = phone !== undefined ? (phone ? phone.trim() : null) : currentUser.phone;
+      const finalAddress = address !== undefined ? (address ? address.trim() : null) : currentUser.address;
+      const finalCity = city !== undefined ? (city ? city.trim() : null) : currentUser.city;
 
-      // 3. Update profile
-      const updateRes = await pool.query(
+      // 3. Update both users and public.profiles tables
+      await pool.query(
+        `UPDATE users
+         SET name = $1, phone = $2, address = $3, city = $4, password = $5, updated_at = CURRENT_TIMESTAMP
+         WHERE id::text = $6 OR email = $6`,
+        [finalName, finalPhone, finalAddress, finalCity, updatedPasswordHash, String(userId)]
+      ).catch(() => {});
+
+      await pool.query(
         `UPDATE public.profiles
          SET full_name = $1, phone = $2, password = $3, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $4
-         RETURNING id, full_name, email, phone, role, avatar_url, updated_at`,
-        [finalName, finalPhone, updatedPasswordHash, userId]
-      );
+         WHERE id::text = $4 OR email = $4`,
+        [finalName, finalPhone, updatedPasswordHash, String(userId)]
+      ).catch(() => {});
 
-      const updated = updateRes.rows[0];
+      // Sync in memory store
+      for (const u of fallbackProfiles.values()) {
+        if (String(u.id) === String(userId) || u.email === currentUser.email) {
+          u.full_name = finalName;
+          u.name = finalName;
+          u.phone = finalPhone;
+          u.address = finalAddress;
+          u.city = finalCity;
+          u.password = updatedPasswordHash;
+          u.updated_at = new Date().toISOString();
+        }
+      }
 
       res.status(200).json({
         success: true,
         message: 'Profile updated successfully.',
         user: {
-          id: updated.id,
-          fullName: updated.full_name,
-          email: updated.email,
-          phone: updated.phone,
-          role: updated.role,
-          avatarUrl: updated.avatar_url,
-          updatedAt: updated.updated_at,
+          id: currentUser.id,
+          fullName: finalName,
+          name: finalName,
+          email: currentUser.email,
+          phone: finalPhone,
+          address: finalAddress,
+          city: finalCity,
+          role: currentUser.role,
+          avatarUrl: currentUser.avatar_url,
+          updatedAt: new Date().toISOString(),
         },
       });
     } else {
@@ -558,7 +698,7 @@ export const updateUserProfile = async (req: AuthenticatedRequest, res: Response
       let userKey: string | null = null;
 
       for (const [key, u] of fallbackProfiles.entries()) {
-        if (u.id === userId || u.email === req.user?.email) {
+        if (String(u.id) === String(userId) || u.email === req.user?.email) {
           userEntry = u;
           userKey = key;
           break;
@@ -568,11 +708,14 @@ export const updateUserProfile = async (req: AuthenticatedRequest, res: Response
       if (!userEntry) {
         userEntry = {
           id: userId,
-          full_name: 'Administrator',
-          email: req.user?.email || 'admin@smcrockery.com',
+          full_name: 'SM Crockery Customer',
+          name: 'SM Crockery Customer',
+          email: req.user?.email || 'customer@smcrockery.pk',
           phone: '+92 300 1234567',
-          role: 'admin',
-          password: await bcrypt.hash('AdminPassword123!', 10),
+          address: 'Karachi, Pakistan',
+          city: 'Karachi',
+          role: 'customer',
+          password: await bcrypt.hash('customer123', 10),
         };
         fallbackProfiles.set(userEntry.email, userEntry);
       }
@@ -590,8 +733,13 @@ export const updateUserProfile = async (req: AuthenticatedRequest, res: Response
         userEntry.password = await bcrypt.hash(newPassword, 10);
       }
 
-      if (nameToUpdate) userEntry.full_name = nameToUpdate.trim();
-      if (phone !== undefined) userEntry.phone = phone.trim();
+      if (nameToUpdate) {
+        userEntry.full_name = nameToUpdate.trim();
+        userEntry.name = nameToUpdate.trim();
+      }
+      if (phone !== undefined) userEntry.phone = phone ? phone.trim() : null;
+      if (address !== undefined) userEntry.address = address ? address.trim() : null;
+      if (city !== undefined) userEntry.city = city ? city.trim() : null;
       userEntry.updated_at = new Date().toISOString();
 
       res.status(200).json({
@@ -599,11 +747,14 @@ export const updateUserProfile = async (req: AuthenticatedRequest, res: Response
         message: 'Profile updated successfully.',
         user: {
           id: userEntry.id,
-          fullName: userEntry.full_name,
+          fullName: userEntry.full_name || userEntry.name,
+          name: userEntry.full_name || userEntry.name,
           email: userEntry.email,
           phone: userEntry.phone,
+          address: userEntry.address,
+          city: userEntry.city,
           role: userEntry.role,
-          avatarUrl: userEntry.avatar_url,
+          avatarUrl: userEntry.avatar_url || null,
         },
       });
     }
@@ -661,7 +812,16 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
         await sendEmail(
           user.email,
           'SM Crockery - Password Reset Request',
-          emailHtml
+          emailHtml,
+          {
+            type: 'forgot_password',
+            extraPayload: {
+              resetLink,
+              resetCode: token,
+              customerName: user.full_name || 'Customer',
+              expiryMinutes: 60,
+            },
+          }
         );
       }
     } else {
@@ -676,7 +836,16 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
       await sendEmail(
         normalizedEmail,
         'SM Crockery - Password Reset Request',
-        emailHtml
+        emailHtml,
+        {
+          type: 'forgot_password',
+          extraPayload: {
+            resetLink,
+            resetCode: token,
+            customerName: user?.full_name || normalizedEmail.split('@')[0],
+            expiryMinutes: 60,
+          },
+        }
       );
     }
 

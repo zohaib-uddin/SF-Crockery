@@ -9,15 +9,14 @@ export const TopBanner: React.FC = () => {
   const remainingForFreeDelivery = FREE_DELIVERY_THRESHOLD - cartTotal;
 
   return (
-    <div className="bg-black text-white text-[11px] sm:text-xs py-2 px-4 transition-colors">
-      <div className="max-w-7xl mx-auto flex items-center justify-between">
-        {/* Left: Optional subtle spacer or badge on larger screens */}
-        <div className="hidden lg:flex items-center gap-3 text-gray-400">
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+    <div className="bg-black text-white text-[11px] sm:text-xs py-2 px-3 sm:px-5 transition-colors">
+      <div className="w-full flex items-center justify-between gap-4">
+        {/* Left: Store label on larger screens */}
+        <div className="hidden lg:flex items-center text-gray-300 font-medium whitespace-nowrap">
           <span>Official Pakistan Store</span>
         </div>
 
-        {/* Center: Delivery Announcement (Strictly requested by user) */}
+        {/* Center: Delivery Announcement */}
         <div className="w-full lg:w-auto text-center font-medium tracking-wide">
           {cartTotal === 0 ? (
             <span>Enjoy Free Delivery On Orders Above {formatPKR(FREE_DELIVERY_THRESHOLD)}</span>
@@ -27,19 +26,18 @@ export const TopBanner: React.FC = () => {
             </span>
           ) : (
             <span className="text-emerald-300 font-semibold">
-              🎉 Congratulations! Your order qualifies for Free Delivery
+              Congratulations! Your order qualifies for Free Delivery
             </span>
           )}
         </div>
 
-        {/* Right: Social icons & Quick info links (Matching reference image) */}
-        <div className="hidden md:flex items-center gap-4 text-gray-300">
-          {/* Social Icons */}
+        {/* Right: Social icons & Quick links */}
+        <div className="hidden md:flex items-center gap-4 text-gray-300 shrink-0">
           <div className="flex items-center gap-2.5 pr-3 border-r border-gray-700">
             <a
               href="https://facebook.com"
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               aria-label="Facebook"
               className="hover:text-white transition-colors"
             >
@@ -50,7 +48,7 @@ export const TopBanner: React.FC = () => {
             <a
               href="https://instagram.com"
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               aria-label="Instagram"
               className="hover:text-white transition-colors"
             >
@@ -59,22 +57,22 @@ export const TopBanner: React.FC = () => {
               </svg>
             </a>
             <a
-              href="https://wa.me/923057157770"
+              href="https://tiktok.com"
               target="_blank"
-              rel="noreferrer"
-              aria-label="WhatsApp"
-              className="hover:text-emerald-400 transition-colors"
+              rel="noopener noreferrer"
+              aria-label="TikTok"
+              className="hover:text-white transition-colors"
             >
               <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                <path d="M17.472 14.382c-.301-.15-1.78-.878-2.056-.978-.276-.1-.476-.15-.677.15-.2.301-.777.978-.952 1.179-.175.2-.351.226-.652.075-.301-.15-1.27-.468-2.42-1.493-.895-.798-1.5-1.783-1.675-2.084-.176-.301-.019-.464.132-.614.136-.135.301-.351.452-.527.15-.175.2-.301.301-.501.1-.2.05-.376-.025-.526-.075-.15-.677-1.631-.927-2.233-.244-.587-.492-.507-.677-.517-.175-.01-.376-.01-.576-.01-.2 0-.526.075-.802.376-.276.301-1.053 1.028-1.053 2.508s1.078 2.909 1.229 3.11c.15.2 2.12 3.238 5.137 4.542.717.311 1.278.497 1.714.636.72.229 1.376.197 1.895.119.578-.087 1.78-.727 2.031-1.43.25-.702.25-1.304.175-1.43-.075-.126-.276-.201-.577-.351zM12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.176L2 22l4.982-1.307C8.423 21.522 10.153 22 12 22c5.523 0 10-4.477 10-10S17.523 2 12 2z" />
+                <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
               </svg>
             </a>
           </div>
 
-          <Link to="/contact" className="hover:text-white transition-colors uppercase font-medium">
+          <Link to="/contact" className="hover:text-white transition-colors uppercase font-medium whitespace-nowrap">
             Contact Us
           </Link>
-          <Link to="/contact" className="hover:text-white transition-colors uppercase font-medium">
+          <Link to="/contact" className="hover:text-white transition-colors uppercase font-medium whitespace-nowrap">
             FAQs
           </Link>
         </div>

@@ -1,7 +1,10 @@
 import { Router } from 'express';
 import {
   getAdminOrders,
+  getAdminOrderById,
   updateAdminOrderStatus,
+  deleteAdminOrder,
+  sendOrderEmailAdmin,
 } from '../controllers/adminOrderController.ts';
 import { authMiddleware } from '../middleware/authMiddleware.ts';
 import { adminMiddleware } from '../middleware/adminMiddleware.ts';
@@ -19,10 +22,31 @@ router.use(authMiddleware, adminMiddleware);
 router.get('/', getAdminOrders);
 
 /**
+ * @route   GET /api/admin/orders/:id
+ * @desc    Fetch full details for an individual order
+ * @access  Admin Only
+ */
+router.get('/:id', getAdminOrderById);
+
+/**
  * @route   PUT /api/admin/orders/:id/status
- * @desc    Update order status and trigger in-app notification when shipped or delivered
+ * @desc    Update order status, payment status, and tracking ID
  * @access  Admin Only
  */
 router.put('/:id/status', updateAdminOrderStatus);
+
+/**
+ * @route   DELETE /api/admin/orders/:id
+ * @desc    Permanently delete an order and its items
+ * @access  Admin Only
+ */
+router.delete('/:id', deleteAdminOrder);
+
+/**
+ * @route   POST /api/admin/orders/:id/send-email
+ * @desc    Dispatch notification email to customer
+ * @access  Admin Only
+ */
+router.post('/:id/send-email', sendOrderEmailAdmin);
 
 export default router;

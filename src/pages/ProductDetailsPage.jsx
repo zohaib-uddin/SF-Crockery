@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   ChevronRight,
+  ChevronLeft,
   Star,
   ShoppingCart,
   Zap,
@@ -13,17 +14,30 @@ import {
   Share2,
   Heart,
   MessageSquare,
-  ThumbsUp
+  ThumbsUp,
+  Plus,
+  X,
+  ZoomIn
 } from 'lucide-react';
-import { PRODUCTS } from '../data/dummyData.ts';
 import { formatPrice, FREE_DELIVERY_THRESHOLD } from '../utils/formatters.ts';
 import { useStore } from '../store/useStore.ts';
 import { ProductCard } from '../components/ProductCard.jsx';
 
 export const ProductDetailsPage = () => {
-  const { id } = useParams();
+  const { id, slug } = useParams();
+  const currentKey = slug || id;
   const navigate = useNavigate();
-  const { addToCart, setCartOpen, products, fetchCatalog } = useStore();
+  const {
+    cart,
+    addToCart,
+    setCartOpen,
+    products,
+    fetchCatalog,
+    user,
+    toggleWishlist,
+    isInWishlist,
+    addToast,
+  } = useStore();
 
   const [dbProduct, setDbProduct] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -35,12 +49,12 @@ export const ProductDetailsPage = () => {
   }, [fetchCatalog, products]);
 
   useEffect(() => {
-    const found = products?.find((p) => String(p.id) === String(id) || p.slug === id);
+    const found = products?.find((p) => String(p.id) === String(currentKey) || p.slug === currentKey);
     if (found) {
       setDbProduct(found);
-    } else if (id) {
+    } else if (currentKey) {
       setLoading(true);
-      fetch(`/api/products/${id}`)
+      fetch(`/api/products/${encodeURIComponent(currentKey)}`)
         .then((r) => r.json())
         .then((res) => {
           if (res?.success && res?.data) {
@@ -59,12 +73,24 @@ export const ProductDetailsPage = () => {
               discountPercent: comparePrice > price ? Math.round(((comparePrice - price) / comparePrice) * 100) : 0,
               category: p.category_name || 'Kitchen & Dining',
               imageUrl: firstImage,
-              images: Array.isArray(p.images) ? p.images : [firstImage],
+              images: Array.isArray(p.images) && p.images.length > 0 ? p.images : [firstImage],
               description: p.description || p.short_description || '',
+              short_description: p.short_description || '',
+              brand: p.brand || 'SM Crockery',
+              origin: p.origin || 'Imported',
+              dishwasher_safe: p.dishwasher_safe !== undefined ? Boolean(p.dishwasher_safe) : true,
+              microwave_safe: p.microwave_safe !== undefined ? Boolean(p.microwave_safe) : true,
               material: p.material || '',
+              care_instructions: p.care_instructions || '',
+              key_highlights: Array.isArray(p.key_highlights)
+                ? p.key_highlights
+                : (typeof p.key_highlights === 'string'
+                  ? (() => { try { return JSON.parse(p.key_highlights); } catch { return []; } })()
+                  : []),
               stockQuantity: Number(p.stock_quantity || 0),
-              rating: Number(p.rating || 4.9),
-              ratingCount: Number(p.reviews_count || 42),
+              soldCount: Number(p.sold_count || 0),
+              rating: Number(p.rating || 0),
+              ratingCount: Number(p.reviews_count || 0),
               isSoldOut: Number(p.stock_quantity || 0) <= 0,
             });
           }
@@ -72,54 +98,112 @@ export const ProductDetailsPage = () => {
         .catch(() => {})
         .finally(() => setLoading(false));
     }
-  }, [id, products]);
+  }, [currentKey, products]);
 
-  const product = dbProduct || products?.find((p) => String(p.id) === String(id) || p.slug === id) || PRODUCTS[0];
+  const product = dbProduct || products?.find((p) => String(p.id) === String(currentKey) || p.slug === currentKey) || null;
 
   const [selectedImage, setSelectedImage] = useState(product?.imageUrl || product?.image);
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState('description'); // 'description' | 'specifications' | 'reviews'
   const [isAdded, setIsAdded] = useState(false);
-  const [isWishlisted, setIsWishlisted] = useState(false);
-  const [newReview, setNewReview] = useState({ name: '', rating: 5, comment: '' });
-  const [reviewsList, setReviewsList] = useState([
-    {
-      id: 1,
-      author: 'Fatima Z.',
-      rating: 5,
-      date: '2 days ago',
-      verified: true,
-      comment: 'Absolutely stunning quality! The packaging was extremely safe with multiple layers of bubble wrap. Not a single scratch or crack.',
-      likes: 12
-    },
-    {
-      id: 2,
-      author: 'Hassan Tariq',
-      rating: 5,
-      date: '1 week ago',
-      verified: true,
-      comment: 'Matched the pictures exactly. Heavy-gauge material and very luxurious on our dining table. Will definitely order more crockery from SM Crockery.',
-      likes: 8
-    },
-    {
-      id: 3,
-      author: 'Ayesha K.',
-      rating: 4,
-      date: '2 weeks ago',
-      verified: true,
-      comment: 'Very nice finish and fast delivery to Lahore within 3 days. Excellent customer service on WhatsApp.',
-      likes: 5
-    }
-  ]);
+  const [newReview, setNewReview] = useState({ name: user?.name || '', rating: 5, comment: '' });
+  const [reviewsList, setReviewsList] = useState([]);
+  const [productStats, setProductStats] = useState({ loaded: false, soldCount: 0, averageRating: 0, totalReviews: 0 });
+  const [reviewEligibility, setReviewEligibility] = useState({ checked: false, eligible: false, message: '' });
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [reviewSuccessMsg, setReviewSuccessMsg] = useState('');
+  const [isZoomOpen, setIsZoomOpen] = useState(false);
+  const [zoomPos, setZoomPos] = useState({ x: 50, y: 50 });
+  const [isHoverZooming, setIsHoverZooming] = useState(false);
 
-  // Update selected image whenever product changes
+  const [stockLimitWarning, setStockLimitWarning] = useState(false);
+
+  // Update selected image and fetch real stats & reviews
   useEffect(() => {
     if (product) {
       setSelectedImage(product.imageUrl || product.image);
       setQuantity(1);
+      setStockLimitWarning(false);
       window.scrollTo({ top: 0, behavior: 'instant' });
+
+      // Fetch dynamic verified product stats (soldCount, averageRating, totalReviews)
+      fetch(`/api/products/${product.id}/stats`)
+        .then((r) => r.json())
+        .then((res) => {
+          if (res?.success && res.data) {
+            setProductStats({
+              loaded: true,
+              soldCount: Number(res.data.soldCount || 0),
+              averageRating: Number(res.data.averageRating || 0),
+              totalReviews: Number(res.data.reviewsCount ?? res.data.totalReviews ?? 0),
+            });
+          }
+        })
+        .catch(() => {});
+
+      // Fetch dynamic approved reviews only (no dummy fallback)
+      fetch(`/api/reviews/product/${product.id}`)
+        .then((r) => r.json())
+        .then((res) => {
+          const list = res?.data?.reviews || (Array.isArray(res?.data) ? res.data : []);
+          if (Array.isArray(list) && list.length > 0) {
+            setReviewsList(
+              list.map((r) => ({
+                id: r.id,
+                author: r.user_name || 'Verified Buyer',
+                rating: Number(r.rating || 5),
+                date: r.created_at
+                  ? new Date(r.created_at).toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric',
+                    })
+                  : 'Recent Review',
+                verified: true,
+                comment: r.comment || '',
+                likes: 0,
+              }))
+            );
+          } else {
+            // Strictly empty when no reviews exist in database
+            setReviewsList([]);
+          }
+        })
+        .catch(() => {
+          setReviewsList([]);
+        });
+
+      // Check review purchase eligibility
+      const token = localStorage.getItem('customer_token');
+      if (token) {
+        fetch(`/api/reviews/product/${product.id}/eligibility`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+          .then((r) => r.json())
+          .then((res) => {
+            setReviewEligibility({
+              checked: true,
+              eligible: Boolean(res?.eligible),
+              message: res?.message || '',
+            });
+          })
+          .catch(() => {
+            setReviewEligibility({
+              checked: true,
+              eligible: false,
+              message: 'Unable to verify order history.',
+            });
+          });
+      } else {
+        setReviewEligibility({
+          checked: true,
+          eligible: false,
+          message: 'Please sign in to verify your delivered purchase to review this product.',
+        });
+      }
     }
-  }, [product]);
+  }, [product, user]);
+
 
   if (!product) {
     return (
@@ -133,47 +217,106 @@ export const ProductDetailsPage = () => {
     );
   }
 
-  // Create a gallery of 4 clickable thumbnails (main image + complementary angles/details)
-  const galleryImages = [
-    product.imageUrl || product.image,
-    "/src/assets/images/crockery_ceramic_dinner_set_1793533081090.jpg",
-    "/src/assets/images/crockery_wooden_tray_organizer_1793533081483.jpg",
-    "/src/assets/images/crockery_stainless_cutlery_set_1793533081554.jpg",
-  ].filter(Boolean);
+  // Only display real product images (never inject hardcoded dummy photos)
+  const galleryImages = (
+    Array.isArray(product.images) && product.images.length > 0
+      ? product.images
+      : [product.imageUrl || product.image]
+  ).filter(Boolean);
+  const currentImgIdx = Math.max(0, galleryImages.indexOf(selectedImage));
+
+  const availableStock = typeof product.stockQuantity === 'number' ? product.stockQuantity : (product.isSoldOut ? 0 : 999);
+  const isOutOfStock = availableStock <= 0 || product.isSoldOut;
+  const inCartQty = (cart || []).find((item) => String(item.product.id) === String(product.id))?.quantity || 0;
+  const remainingForCart = Math.max(0, availableStock - inCartQty);
+  const isAddToCartDisabled = isOutOfStock || remainingForCart <= 0;
+
+  const effectiveReviewsCount = productStats.loaded
+    ? Number(productStats.totalReviews || reviewsList.length || 0)
+    : Number(reviewsList.length || product.ratingCount || 0);
+  const effectiveAvgRating = productStats.loaded
+    ? Number(productStats.averageRating || 0)
+    : Number(product.rating || 0);
+  const displayRating = effectiveReviewsCount === 0 ? 4.5 : effectiveAvgRating;
+  const effectiveSoldCount = productStats.loaded
+    ? Number(productStats.soldCount || 0)
+    : Number(product.soldCount || 0);
 
   const handleAddToCart = () => {
-    if (product.isSoldOut) return;
-    addToCart(product, quantity);
+    if (isAddToCartDisabled) {
+      setStockLimitWarning(true);
+      addToast('You are out of stock', 'error');
+      return;
+    }
+    const cappedQty = Math.min(quantity, remainingForCart);
+    addToCart(product, cappedQty);
     setIsAdded(true);
+    setCartOpen(true);
     setTimeout(() => setIsAdded(false), 1600);
   };
 
   const handleBuyNow = () => {
-    if (product.isSoldOut) return;
-    addToCart(product, quantity);
-    setCartOpen(true);
-  };
-
-  const handleAddReview = (e) => {
-    e.preventDefault();
-    if (!newReview.name.trim() || !newReview.comment.trim()) return;
-    setReviewsList([
-      {
-        id: Date.now(),
-        author: newReview.name,
-        rating: newReview.rating,
-        date: 'Just now',
-        verified: true,
-        comment: newReview.comment,
-        likes: 0
+    if (isOutOfStock) {
+      setStockLimitWarning(true);
+      addToast('You are out of stock', 'error');
+      return;
+    }
+    const cappedQty = Math.min(quantity, availableStock);
+    // Strictly navigates directly to checkout WITHOUT modifying persistent cart drawer
+    navigate('/checkout', {
+      state: {
+        directBuyItem: {
+          product,
+          quantity: cappedQty,
+          price: product.discountedPrice || product.price,
+        },
       },
-      ...reviewsList
-    ]);
-    setNewReview({ name: '', rating: 5, comment: '' });
+    });
   };
 
-  // Related products from same category or catalog
-  const relatedProducts = PRODUCTS.filter((p) => p.id !== product.id).slice(0, 4);
+  const handleAddReview = async (e) => {
+    e.preventDefault();
+    if (!newReview.comment.trim()) return;
+    const token = localStorage.getItem('customer_token');
+    if (!token) {
+      navigate('/login');
+      return;
+    }
+
+    setIsSubmittingReview(true);
+    setReviewSuccessMsg('');
+
+    try {
+      const res = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          product_id: product.id,
+          rating: newReview.rating,
+          comment: newReview.comment.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (data?.success) {
+        setReviewSuccessMsg(
+          'Thank you! Your verified review has been submitted and is pending administrator review before going live.'
+        );
+        setNewReview({ name: '', rating: 5, comment: '' });
+      } else {
+        addToast(data?.message || 'Unable to submit review.', 'error');
+      }
+    } catch (_) {
+      addToast('Unable to submit review. Please try again.', 'error');
+    } finally {
+      setIsSubmittingReview(false);
+    }
+  };
+
+  // Related products from same category or catalog (FIXED: PRODUCTS was undefined)
+  const relatedProducts = (products || []).filter((p) => String(p.id) !== String(product.id)).slice(0, 4);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6">
@@ -207,6 +350,47 @@ export const ProductDetailsPage = () => {
               </span>
             )}
 
+            {/* Left / Right Cycle Buttons */}
+            {galleryImages.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const prevIdx = (currentImgIdx - 1 + galleryImages.length) % galleryImages.length;
+                    setSelectedImage(galleryImages[prevIdx]);
+                  }}
+                  aria-label="Previous image"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-gray-800 flex items-center justify-center shadow-md transition-all hover:scale-110 cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const nextIdx = (currentImgIdx + 1) % galleryImages.length;
+                    setSelectedImage(galleryImages[nextIdx]);
+                  }}
+                  aria-label="Next image"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-gray-800 flex items-center justify-center shadow-md transition-all hover:scale-110 cursor-pointer"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </>
+            )}
+
+            {/* Zoom / Lightbox Plus Button */}
+            <button
+              type="button"
+              onClick={() => setIsZoomOpen(true)}
+              title="Click to view full-size zoom"
+              aria-label="Open zoom lightbox"
+              className="absolute bottom-3 right-3 z-20 w-9 h-9 rounded-full bg-white/90 hover:bg-black hover:text-white text-gray-800 flex items-center justify-center shadow-md transition-all cursor-pointer group-hover:scale-105"
+            >
+              <Plus className="w-5 h-5" />
+            </button>
+
             <img
               src={selectedImage}
               alt={product.title}
@@ -220,6 +404,7 @@ export const ProductDetailsPage = () => {
             {galleryImages.map((imgSrc, idx) => (
               <button
                 key={idx}
+                type="button"
                 onClick={() => setSelectedImage(imgSrc)}
                 className={`relative w-20 h-20 sm:w-22 sm:h-22 rounded-lg border-2 overflow-hidden shrink-0 transition-all cursor-pointer p-1 bg-white ${
                   selectedImage === imgSrc
@@ -245,7 +430,6 @@ export const ProductDetailsPage = () => {
             <span className="font-bold uppercase tracking-wider text-red-600">
               {product.category}
             </span>
-            <span>SKU: {product.id.toUpperCase()}</span>
           </div>
 
           {/* Product Title in Large, Bold Font */}
@@ -253,33 +437,61 @@ export const ProductDetailsPage = () => {
             {product.title || product.name}
           </h1>
 
+          {/* Short Description */}
+          {product.short_description && (
+            <p className="text-xs sm:text-sm text-gray-600 leading-relaxed font-normal">
+              {product.short_description}
+            </p>
+          )}
+
           {/* Star Rating & Sold Count Pill Badge */}
-          <div className="flex items-center gap-3 text-xs">
+          <div className="flex items-center gap-3 text-xs flex-wrap">
             <div className="flex items-center gap-1">
-              <div className="flex text-amber-400">
-                {[...Array(5)].map((_, i) => (
-                  <Star
-                    key={i}
-                    className={`w-4 h-4 ${
-                      i < Math.floor(product.rating || 5)
-                        ? 'fill-amber-400 text-amber-400'
-                        : 'fill-gray-200 text-gray-200'
-                    }`}
-                  />
-                ))}
+              <div className="flex items-center text-amber-400">
+                {[...Array(5)].map((_, i) => {
+                  const isFull = displayRating - i >= 0.75;
+                  const isHalf = !isFull && displayRating - i >= 0.25;
+                  if (isHalf) {
+                    return (
+                      <span key={i} className="relative inline-block w-4 h-4">
+                        <Star className="w-4 h-4 fill-gray-200 text-gray-200" />
+                        <span className="absolute inset-0 overflow-hidden w-1/2">
+                          <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                        </span>
+                      </span>
+                    );
+                  }
+                  return (
+                    <Star
+                      key={i}
+                      className={`w-4 h-4 ${
+                        isFull
+                          ? 'fill-amber-400 text-amber-400'
+                          : 'fill-gray-200 text-gray-200'
+                      }`}
+                    />
+                  );
+                })}
               </div>
-              <span className="font-bold text-gray-900 ml-1">{product.rating || 4.9}</span>
-              <span className="text-gray-500">({product.ratingCount || 42} reviews)</span>
+              <span className="font-bold text-gray-900 ml-1">
+                {displayRating.toFixed(1)}
+              </span>
+              <span className="text-gray-500">
+                ({effectiveReviewsCount === 0 ? '0' : `${effectiveReviewsCount} reviews`})
+              </span>
             </div>
 
-            <span className="text-gray-300">|</span>
-
-            {/* Sold Count Badge (Soft green pill) */}
-            <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-emerald-200">
-              <TrendingUp className="w-3 h-3 text-emerald-600" />
-              <span>{product.soldCount || 200}+ sold</span>
-            </span>
+            {effectiveSoldCount >= 1 && (
+              <>
+                <span className="text-gray-300">|</span>
+                <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-emerald-200">
+                  <TrendingUp className="w-3 h-3 text-emerald-600" />
+                  <span>{effectiveSoldCount} sold</span>
+                </span>
+              </>
+            )}
           </div>
+
 
           {/* Pricing Section */}
           <div className="p-4 bg-gray-50 rounded-xl border border-gray-100 space-y-1.5">
@@ -311,9 +523,9 @@ export const ProductDetailsPage = () => {
 
           {/* Stock Availability */}
           <div className="flex items-center gap-2 text-xs">
-            <span className={`w-2.5 h-2.5 rounded-full ${product.isSoldOut ? 'bg-red-500' : 'bg-emerald-500'}`}></span>
+            <span className={`w-2.5 h-2.5 rounded-full ${isOutOfStock ? 'bg-red-500' : 'bg-emerald-500'}`}></span>
             <span className="font-semibold text-gray-800">
-              {product.isSoldOut ? 'Currently Out of Stock' : 'In Stock · Ready to dispatch from Karachi'}
+              {isOutOfStock ? 'Currently Out of Stock' : `In Stock`}
             </span>
           </div>
 
@@ -325,40 +537,75 @@ export const ProductDetailsPage = () => {
               </span>
               <div className="flex items-center border border-gray-300 rounded-lg bg-white overflow-hidden shadow-2xs">
                 <button
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  className="px-3 py-1.5 text-gray-600 hover:bg-gray-100 hover:text-black font-bold transition-colors cursor-pointer"
+                  type="button"
+                  disabled={quantity <= 1 || isOutOfStock}
+                  onClick={() => {
+                    setStockLimitWarning(false);
+                    setQuantity(Math.max(1, quantity - 1));
+                  }}
+                  className="px-3 py-1.5 text-gray-600 hover:bg-gray-100 hover:text-black font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   aria-label="Decrease quantity"
                 >
                   -
                 </button>
                 <span className="w-10 text-center text-xs font-bold text-gray-900 tabular-nums">
-                  {quantity}
+                  {isOutOfStock ? 0 : Math.min(quantity, availableStock)}
                 </span>
                 <button
-                  onClick={() => setQuantity(quantity + 1)}
-                  className="px-3 py-1.5 text-gray-600 hover:bg-gray-100 hover:text-black font-bold transition-colors cursor-pointer"
+                  type="button"
+                  disabled={isOutOfStock}
+                  onClick={() => {
+                    if (quantity < availableStock) {
+                      setStockLimitWarning(false);
+                      setQuantity(quantity + 1);
+                    } else {
+                      setQuantity(availableStock);
+                      setStockLimitWarning(true);
+                      addToast('You are out of stock', 'error');
+                    }
+                  }}
+                  className="px-3 py-1.5 text-gray-600 hover:bg-gray-100 hover:text-black font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   aria-label="Increase quantity"
+                  title={quantity >= availableStock ? `Maximum stock (${availableStock}) reached` : 'Increase quantity'}
                 >
                   +
                 </button>
               </div>
+              {!isOutOfStock && availableStock <= 10 && (
+                <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">
+                  Only {availableStock} left in stock
+                </span>
+              )}
             </div>
 
-            {/* Prominent Buttons Side-By-Side: "Add to Cart" and "Buy Now" */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            {(isOutOfStock || isAddToCartDisabled || quantity >= availableStock || stockLimitWarning) && (
+              <p className="text-xs text-red-600 font-semibold">
+                {isOutOfStock
+                  ? 'You are out of stock.'
+                  : remainingForCart <= 0
+                  ? `You are out of stock — Maximum stock (${availableStock}) already in cart.`
+                  : `You are out of stock — Maximum available stock (${availableStock} units) reached.`}
+              </p>
+            )}
+
+            {/* Prominent Buttons: "Add to Cart", "Buy Now", and "Wishlist" */}
+            <div className="flex flex-col sm:flex-row items-stretch gap-2.5 pt-1">
               {/* Outlined / Secondary style: Add to Cart */}
               <button
+                type="button"
                 onClick={handleAddToCart}
-                disabled={product.isSoldOut}
-                className={`py-3 px-4 rounded-lg font-bold text-xs uppercase tracking-wider border-2 border-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                  product.isSoldOut
-                    ? 'border-gray-300 text-gray-400 cursor-not-allowed'
+                disabled={isAddToCartDisabled}
+                className={`flex-1 py-3 px-4 rounded-lg font-bold text-xs uppercase tracking-wider border-2 flex items-center justify-center gap-2 transition-all ${
+                  isAddToCartDisabled
+                    ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
                     : isAdded
-                    ? 'bg-emerald-600 border-emerald-600 text-white'
-                    : 'text-black hover:bg-black hover:text-white active:scale-98 shadow-xs'
+                    ? 'bg-emerald-600 border-emerald-600 text-white cursor-pointer'
+                    : 'border-black text-black hover:bg-black hover:text-white active:scale-98 shadow-xs cursor-pointer'
                 }`}
               >
-                {isAdded ? (
+                {isAddToCartDisabled ? (
+                  <span>Product Out of Stock</span>
+                ) : isAdded ? (
                   <>
                     <Check className="w-4 h-4" />
                     <span>Added to Cart!</span>
@@ -373,16 +620,32 @@ export const ProductDetailsPage = () => {
 
               {/* Solid Primary Color: Buy Now */}
               <button
+                type="button"
                 onClick={handleBuyNow}
-                disabled={product.isSoldOut}
-                className={`py-3 px-4 rounded-lg font-bold text-xs uppercase tracking-wider text-white flex items-center justify-center gap-2 transition-all shadow-md ${
-                  product.isSoldOut
-                    ? 'bg-gray-300 cursor-not-allowed'
+                disabled={isOutOfStock}
+                className={`flex-1 py-3 px-4 rounded-lg font-bold text-xs uppercase tracking-wider text-white flex items-center justify-center gap-2 transition-all shadow-md ${
+                  isOutOfStock
+                    ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
                     : 'bg-red-600 hover:bg-red-700 active:scale-98 cursor-pointer'
                 }`}
               >
                 <Zap className="w-4 h-4 fill-current" />
-                <span>Buy Now</span>
+                <span>{isOutOfStock ? 'Out of Stock' : 'Buy Now'}</span>
+              </button>
+
+              {/* Wishlist Button */}
+              <button
+                onClick={() => toggleWishlist(product)}
+                aria-label={isInWishlist(product.id) ? 'Remove from Wishlist' : 'Add to Wishlist'}
+                title={isInWishlist(product.id) ? 'Saved to Wishlist' : 'Save to Wishlist'}
+                className={`px-4 py-3 rounded-lg border-2 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  isInWishlist(product.id)
+                    ? 'border-red-600 bg-red-50 text-red-600'
+                    : 'border-gray-200 text-gray-700 hover:border-black hover:text-black bg-white'
+                }`}
+              >
+                <Heart className={`w-4 h-4 ${isInWishlist(product.id) ? 'fill-red-600' : ''}`} />
+                <span className="hidden sm:inline">{isInWishlist(product.id) ? 'Saved' : 'Wishlist'}</span>
               </button>
             </div>
           </div>
@@ -430,29 +693,28 @@ export const ProductDetailsPage = () => {
 
         {/* Tab Body */}
         <div className="p-6 sm:p-8">
-          {/* Tab 1: Description */}
+          {/* Tab 1: Description & Dynamic Key Highlights */}
           {activeTab === 'description' && (
-            <div className="space-y-4 text-xs sm:text-sm text-gray-700 leading-relaxed max-w-4xl">
-              <h3 className="text-base font-bold text-gray-950">About This Crockery Collection</h3>
-              <p>
-                {product.description ||
-                  "Crafted with exceptional precision and culinary flair, this tableware piece elevates your breakfast, lunch, and formal dinner presentations. Built with durable food-grade materials to withstand daily kitchen usage while retaining its vibrant finish."}
-              </p>
-              <p>
-                Whether you are arranging a family feast, setting an intimate tea tray, or organizing pantry countertops, this product delivers seamless functionality, stain-resistance, and effortless cleanup.
+            <div className="space-y-5 text-xs sm:text-sm text-gray-700 leading-relaxed max-w-4xl">
+              <h3 className="text-base font-bold text-gray-950">Product Overview</h3>
+              <p className="whitespace-pre-wrap">
+                {product.description || product.short_description || "Tableware and dining piece from SM Crockery."}
               </p>
 
-              <h4 className="text-sm font-bold text-gray-900 pt-2">Key Highlights:</h4>
-              <ul className="list-disc pl-5 space-y-1.5 text-gray-600 text-xs">
-                <li>100% Food-grade safe, lead-free and cadmium-free glaze.</li>
-                <li>Heat resistant and chip-resistant reinforced rim architecture.</li>
-                <li>Ergonomic handling tailored for comfortable tabletop serving.</li>
-                <li>Delivered in custom-fitted protective air-cushion packaging.</li>
-              </ul>
+              {Array.isArray(product.key_highlights) && product.key_highlights.length > 0 && (
+                <div className="pt-2">
+                  <h4 className="text-sm font-bold text-gray-900 mb-2">Key Highlights:</h4>
+                  <ul className="list-disc pl-5 space-y-2 text-gray-700 text-xs sm:text-sm">
+                    {product.key_highlights.map((hl, i) => (
+                      <li key={i}>{hl}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
 
-          {/* Tab 2: Specifications */}
+          {/* Tab 2: Specifications (Dynamic from database) */}
           {activeTab === 'specifications' && (
             <div className="max-w-2xl">
               <table className="w-full text-xs text-left border border-gray-200 rounded-lg overflow-hidden">
@@ -463,144 +725,218 @@ export const ProductDetailsPage = () => {
                   </tr>
                   <tr>
                     <td className="px-4 py-2.5 font-bold text-gray-700">Category</td>
-                    <td className="px-4 py-2.5 text-gray-900">{product.category}</td>
+                    <td className="px-4 py-2.5 text-gray-900">{product.category || 'Dinner Sets'}</td>
                   </tr>
                   <tr className="bg-gray-50">
-                    <td className="px-4 py-2.5 font-bold text-gray-700">Material</td>
-                    <td className="px-4 py-2.5 text-gray-900">Premium Ceramic Porcelain / Food-Grade Stainless / Acacia Wood</td>
+                    <td className="px-4 py-2.5 font-bold text-gray-700">Material Composition</td>
+                    <td className="px-4 py-2.5 text-gray-900">{product.material || 'Ceramic Tableware'}</td>
                   </tr>
                   <tr>
+                    <td className="px-4 py-2.5 font-bold text-gray-700">Origin Country</td>
+                    <td className="px-4 py-2.5 text-gray-900">{product.origin || 'Imported'}</td>
+                  </tr>
+                  <tr className="bg-gray-50">
                     <td className="px-4 py-2.5 font-bold text-gray-700">Dishwasher Safe</td>
-                    <td className="px-4 py-2.5 text-gray-900">Yes (Top rack recommended)</td>
-                  </tr>
-                  <tr className="bg-gray-50">
-                    <td className="px-4 py-2.5 font-bold text-gray-700">Microwave Safe</td>
-                    <td className="px-4 py-2.5 text-gray-900">Yes (Except metal accented items)</td>
+                    <td className="px-4 py-2.5 text-gray-900">
+                      {product.dishwasher_safe ? 'Yes (Dishwasher Safe)' : 'No (Hand Wash Only)'}
+                    </td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-2.5 font-bold text-gray-700">Origin</td>
-                    <td className="px-4 py-2.5 text-gray-900">Imported & Packed in Karachi, Pakistan</td>
+                    <td className="px-4 py-2.5 font-bold text-gray-700">Microwave Safe</td>
+                    <td className="px-4 py-2.5 text-gray-900">
+                      {product.microwave_safe ? 'Yes (Microwave Safe)' : 'No (Not Microwave Safe)'}
+                    </td>
+                  </tr>
+                  {product.care_instructions && (
+                    <tr className="bg-gray-50">
+                      <td className="px-4 py-2.5 font-bold text-gray-700">Care Instructions</td>
+                      <td className="px-4 py-2.5 text-gray-900">{product.care_instructions}</td>
+                    </tr>
+                  )}
+                  <tr>
+                    <td className="px-4 py-2.5 font-bold text-gray-700">Inventory Status</td>
+                    <td className="px-4 py-2.5 text-gray-900 font-medium">
+                      {(product.stockQuantity || 0) > 0 ? `In Stock` : 'Out of Stock'}
+                    </td>
                   </tr>
                 </tbody>
               </table>
             </div>
           )}
 
-          {/* Tab 3: Reviews */}
+          {/* Tab 3: Reviews (Dynamic & Strictly No Fake Reviews) */}
           {activeTab === 'reviews' && (
             <div className="space-y-8 max-w-4xl">
               {/* Reviews Summary */}
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 bg-gray-50 rounded-xl border border-gray-200">
                 <div>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-extrabold text-gray-950">4.9</span>
+                    <span className="text-3xl font-extrabold text-gray-950">
+                      {displayRating.toFixed(1)}
+                    </span>
                     <span className="text-xs text-gray-500">out of 5 stars</span>
                   </div>
-                  <div className="flex text-amber-400 my-1">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
-                    ))}
+                  <div className="flex items-center text-amber-400 my-1">
+                    {[...Array(5)].map((_, i) => {
+                      const isFull = displayRating - i >= 0.75;
+                      const isHalf = !isFull && displayRating - i >= 0.25;
+                      if (isHalf) {
+                        return (
+                          <span key={i} className="relative inline-block w-4 h-4">
+                            <Star className="w-4 h-4 fill-gray-200 text-gray-200" />
+                            <span className="absolute inset-0 overflow-hidden w-1/2">
+                              <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                            </span>
+                          </span>
+                        );
+                      }
+                      return (
+                        <Star
+                          key={i}
+                          className={`w-4 h-4 ${
+                            isFull
+                              ? 'fill-amber-400 text-amber-400'
+                              : 'fill-gray-200 text-gray-200'
+                          }`}
+                        />
+                      );
+                    })}
                   </div>
-                  <p className="text-xs text-gray-500">Based on 42 verified customer reviews</p>
-                </div>
-
-                <div className="text-xs text-gray-600 space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span>5 Stars</span>
-                    <div className="w-32 bg-gray-200 rounded-full h-2">
-                      <div className="bg-amber-400 h-2 rounded-full w-[92%]"></div>
-                    </div>
-                    <span>92%</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span>4 Stars</span>
-                    <div className="w-32 bg-gray-200 rounded-full h-2">
-                      <div className="bg-amber-400 h-2 rounded-full w-[8%]"></div>
-                    </div>
-                    <span>8%</span>
-                  </div>
+                  <p className="text-xs text-gray-500">
+                    Based on {effectiveReviewsCount} verified customer review{effectiveReviewsCount === 1 ? '' : 's'}
+                  </p>
                 </div>
               </div>
 
-              {/* Review Submission Form */}
-              <form onSubmit={handleAddReview} className="p-5 border border-gray-200 rounded-xl space-y-3 bg-white">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-900">Write a Customer Review</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Review Submission Form with Strict Purchase Validation */}
+              {reviewSuccessMsg && (
+                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
+                  <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{reviewSuccessMsg}</span>
+                </div>
+              )}
+
+              {reviewEligibility.eligible ? (
+                <form onSubmit={handleAddReview} className="p-5 border border-emerald-300 rounded-xl space-y-3 bg-emerald-50/20">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-gray-900">
+                      Write a Customer Review
+                    </h4>
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">
+                      ✓ Verified Delivered Purchase
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-gray-600 mb-1">Your Name</label>
+                      <input
+                        type="text"
+                        disabled
+                        value={user?.name || newReview.name || 'Verified Buyer'}
+                        className="w-full px-3 py-1.5 text-xs border border-gray-200 rounded bg-gray-100 text-gray-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-gray-600 mb-1">Rating</label>
+                      <select
+                        value={newReview.rating}
+                        onChange={(e) => setNewReview({ ...newReview, rating: Number(e.target.value) })}
+                        className="w-full px-3 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-black bg-white"
+                      >
+                        <option value="5">★★★★★ (5 Stars - Outstanding)</option>
+                        <option value="4">★★★★☆ (4 Stars - Very Good)</option>
+                        <option value="3">★★★☆☆ (3 Stars - Average)</option>
+                        <option value="2">★★☆☆☆ (2 Stars - Below Expectation)</option>
+                        <option value="1">★☆☆☆☆ (1 Star - Poor)</option>
+                      </select>
+                    </div>
+                  </div>
+
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 mb-1">Your Name</label>
-                    <input
-                      type="text"
+                    <label className="block text-[11px] font-semibold text-gray-600 mb-1">Your Review</label>
+                    <textarea
+                      rows={3}
                       required
-                      value={newReview.name}
-                      onChange={(e) => setNewReview({ ...newReview, name: e.target.value })}
-                      placeholder="e.g. Maryam Khan"
-                      className="w-full px-3 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-black"
+                      value={newReview.comment}
+                      onChange={(e) => setNewReview({ ...newReview, comment: e.target.value })}
+                      placeholder="Share your thoughts about quality, packaging, and delivery..."
+                      className="w-full px-3 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-black bg-white"
                     />
                   </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 mb-1">Rating</label>
-                    <select
-                      value={newReview.rating}
-                      onChange={(e) => setNewReview({ ...newReview, rating: Number(e.target.value) })}
-                      className="w-full px-3 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-black"
-                    >
-                      <option value="5">★★★★★ (5 Stars - Outstanding)</option>
-                      <option value="4">★★★★☆ (4 Stars - Very Good)</option>
-                      <option value="3">★★★☆☆ (3 Stars - Average)</option>
-                    </select>
+
+                  <button
+                    type="submit"
+                    disabled={isSubmittingReview}
+                    className="px-5 py-2 bg-black text-white text-xs font-bold rounded hover:bg-gray-800 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {isSubmittingReview ? 'Submitting...' : 'Submit Review'}
+                  </button>
+                </form>
+              ) : (
+                <div className="p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-2">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-gray-600" />
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-gray-900">
+                      Verified Buyer Reviews
+                    </h4>
                   </div>
+                  <p className="text-xs text-gray-600 leading-relaxed">
+                    {reviewEligibility.message ||
+                      'To protect review authenticity, only customers who have purchased and received this delivered order can submit a review.'}
+                  </p>
+                  {!user && (
+                    <div className="pt-1">
+                      <Link
+                        to="/login"
+                        className="inline-block px-4 py-1.5 bg-black text-white text-xs font-bold rounded hover:bg-gray-800 transition-colors"
+                      >
+                        Sign in to Review
+                      </Link>
+                    </div>
+                  )}
                 </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-gray-600 mb-1">Your Review</label>
-                  <textarea
-                    rows={3}
-                    required
-                    value={newReview.comment}
-                    onChange={(e) => setNewReview({ ...newReview, comment: e.target.value })}
-                    placeholder="Share your thoughts about quality, packaging, and delivery..."
-                    className="w-full px-3 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-black"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-black text-white text-xs font-bold rounded hover:bg-gray-800 transition-colors cursor-pointer"
-                >
-                  Submit Review
-                </button>
-              </form>
+              )}
 
               {/* Reviews List */}
               <div className="space-y-4">
-                {reviewsList.map((rev) => (
-                  <div key={rev.id} className="p-4 border border-gray-100 rounded-lg space-y-1.5 bg-gray-50/50">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-gray-900">{rev.author}</span>
-                        {rev.verified && (
-                          <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded font-medium border border-emerald-200">
-                            Verified Buyer
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[10px] text-gray-400">{rev.date}</span>
-                    </div>
-
-                    <div className="flex text-amber-400">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-3 h-3 ${i < rev.rating ? 'fill-amber-400' : 'fill-gray-200 text-gray-200'}`}
-                        />
-                      ))}
-                    </div>
-
-                    <p className="text-xs text-gray-700 leading-relaxed pt-1">{rev.comment}</p>
+                {reviewsList.length === 0 ? (
+                  <div className="p-8 text-center bg-gray-50 rounded-xl border border-gray-200 text-gray-500 text-xs">
+                    No customer reviews yet. Be the first verified customer to review this crockery piece after purchase.
                   </div>
-                ))}
+                ) : (
+                  reviewsList.map((rev) => (
+                    <div key={rev.id} className="p-4 border border-gray-100 rounded-lg space-y-1.5 bg-gray-50/50">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-gray-900">{rev.author}</span>
+                          {rev.verified && (
+                            <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded font-medium border border-emerald-200">
+                              Verified Buyer
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-gray-400">{rev.date}</span>
+                      </div>
+
+                      <div className="flex text-amber-400">
+                        {[...Array(5)].map((_, i) => (
+                          <Star
+                            key={i}
+                            className={`w-3 h-3 ${i < rev.rating ? 'fill-amber-400' : 'fill-gray-200 text-gray-200'}`}
+                          />
+                        ))}
+                      </div>
+
+                      <p className="text-xs text-gray-700 leading-relaxed pt-1">{rev.comment}</p>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
         </div>
+
       </div>
 
       {/* 4. "You May Also Like" / Related Products Section */}
@@ -614,6 +950,101 @@ export const ProductDetailsPage = () => {
           ))}
         </div>
       </div>
+
+      {/* 5. Fullscreen Zoom Modal (Backdrop blur, left/right cycle, cursor-following zoom) */}
+      {isZoomOpen && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center p-3 sm:p-6 backdrop-blur-md bg-black/85 animate-in fade-in duration-200">
+          {/* Top Bar */}
+          <div className="w-[95vw] max-w-7xl flex items-center justify-between text-white pb-3 z-50">
+            <div className="text-xs font-mono font-bold tracking-wider uppercase text-gray-300">
+              Image {currentImgIdx + 1} of {galleryImages.length}
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsZoomOpen(false)}
+              aria-label="Close zoom modal"
+              className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <X className="w-6 h-6" />
+            </button>
+          </div>
+
+          {/* Center Image Container with Zoom effect */}
+          <div className="relative w-[95vw] max-w-7xl h-[82vh] flex items-center justify-center overflow-hidden rounded-xl bg-black/40 p-2 sm:p-4">
+            {/* Navigation Arrows inside Zoom */}
+            {galleryImages.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const prevIdx = (currentImgIdx - 1 + galleryImages.length) % galleryImages.length;
+                    setSelectedImage(galleryImages[prevIdx]);
+                  }}
+                  aria-label="Previous image"
+                  className="absolute left-4 top-1/2 -translate-y-1/2 z-30 w-11 h-11 rounded-full bg-white/80 hover:bg-white text-gray-900 flex items-center justify-center shadow-lg transition-transform hover:scale-110 cursor-pointer"
+                >
+                  <ChevronLeft className="w-6 h-6" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextIdx = (currentImgIdx + 1) % galleryImages.length;
+                    setSelectedImage(galleryImages[nextIdx]);
+                  }}
+                  aria-label="Next image"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 z-30 w-11 h-11 rounded-full bg-white/80 hover:bg-white text-gray-900 flex items-center justify-center shadow-lg transition-transform hover:scale-110 cursor-pointer"
+                >
+                  <ChevronRight className="w-6 h-6" />
+                </button>
+              </>
+            )}
+
+            {/* Main Zoomed Image with cursor tracking */}
+            <div
+              className="relative overflow-hidden cursor-crosshair w-full h-full flex items-center justify-center"
+              onMouseMove={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const x = ((e.clientX - rect.left) / rect.width) * 100;
+                const y = ((e.clientY - rect.top) / rect.height) * 100;
+                setZoomPos({ x, y });
+              }}
+              onMouseEnter={() => setIsHoverZooming(true)}
+              onMouseLeave={() => setIsHoverZooming(false)}
+              onClick={() => setIsHoverZooming((prev) => !prev)}
+            >
+              <img
+                src={selectedImage}
+                alt={product.title}
+                referrerPolicy="no-referrer"
+                style={{
+                  transformOrigin: `${zoomPos.x}% ${zoomPos.y}%`,
+                  transform: isHoverZooming ? 'scale(2.2)' : 'scale(1)',
+                  transition: isHoverZooming ? 'none' : 'transform 0.25s ease',
+                }}
+                className="w-full h-[78vh] max-h-[80vh] object-contain rounded-lg select-none"
+              />
+            </div>
+          </div>
+
+          {/* Thumbnail strip in modal */}
+          {galleryImages.length > 1 && (
+            <div className="flex items-center gap-2 overflow-x-auto pt-4 max-w-2xl no-scrollbar z-50">
+              {galleryImages.map((imgSrc, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setSelectedImage(imgSrc)}
+                  className={`w-14 h-14 rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
+                    selectedImage === imgSrc ? 'border-red-500 scale-105 shadow-md' : 'border-white/30 opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  <img src={imgSrc} alt="" className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

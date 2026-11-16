@@ -17,3 +17,4 @@ export const calculateDiscountPercent = (originalPrice: number, discountedPrice:
 };
 
 export const FREE_DELIVERY_THRESHOLD = 5000;
+export const STANDARD_DELIVERY_FEE = 500;

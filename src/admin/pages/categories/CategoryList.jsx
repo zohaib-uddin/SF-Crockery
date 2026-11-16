@@ -29,7 +29,7 @@ export const CategoryList = () => {
   const fetchCategories = async () => {
     setIsRefreshing(true);
     try {
-      const response = await api.get('/categories');
+      const response = await api.get('/categories?includeAll=true');
       if (response.data?.success && Array.isArray(response.data.data)) {
         setCategories(response.data.data);
       } else {

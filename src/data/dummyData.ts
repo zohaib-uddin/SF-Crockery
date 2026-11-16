@@ -2,21 +2,33 @@ export interface Product {
   id: string;
   name: string;
   title: string;
+  slug?: string;
   category: string;
+  categoryId?: string;
   originalPrice: number;
   discountedPrice: number;
   discountPercentage: number;
   discountPercent: number;
   imageUrl: string;
   image: string;
+  images?: string[];
   rating: number;
   ratingCount: number;
   soldCount: number;
   isSoldOut?: boolean;
   hasVideo?: boolean;
   isFeatured?: boolean;
+  isBestseller?: boolean;
   brand?: string;
+  origin?: string;
+  dishwasher_safe?: boolean;
+  microwave_safe?: boolean;
+  care_instructions?: string;
+  key_highlights?: string[];
+  short_description?: string;
   description: string;
+  material?: string;
+  stockQuantity?: number;
 }
 
 export interface Category {

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { format, parseISO } from 'date-fns';
 import {
@@ -21,6 +21,8 @@ import api from '../../utils/api.js';
 
 export const CouponList = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const highlightId = searchParams.get('highlight') || '';
 
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -64,6 +66,14 @@ export const CouponList = () => {
   useEffect(() => {
     fetchCoupons();
   }, []);
+
+  useEffect(() => {
+    if (!highlightId || loading || coupons.length === 0) return;
+    const el = document.querySelector(`[data-highlight-id="${highlightId}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [highlightId, loading, coupons]);
 
   const handleDeleteCoupon = async (id) => {
     setIsDeleting(true);
@@ -280,9 +290,18 @@ export const CouponList = () => {
                     const isDeletingThis = deletingId === coupon.id;
                     const expired = isCouponExpired(coupon.end_date);
                     const isActive = coupon.is_active && !expired;
+                    const isHighlighted = highlightId && String(coupon.id) === String(highlightId);
 
                     return (
-                      <tr key={coupon.id} className="hover:bg-slate-50/75 transition-colors">
+                      <tr
+                        key={coupon.id}
+                        data-highlight-id={coupon.id}
+                        className={`transition-colors ${
+                          isHighlighted
+                            ? 'bg-amber-50/80 ring-2 ring-inset ring-amber-400'
+                            : 'hover:bg-slate-50/75'
+                        }`}
+                      >
                         {/* Coupon Code */}
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center gap-2">
@@ -386,9 +405,16 @@ export const CouponList = () => {
               {filteredCoupons.map((coupon) => {
                 const expired = isCouponExpired(coupon.end_date);
                 const isActive = coupon.is_active && !expired;
+                const isHighlighted = highlightId && String(coupon.id) === String(highlightId);
 
                 return (
-                  <div key={coupon.id} className="p-4 space-y-3">
+                  <div
+                    key={coupon.id}
+                    data-highlight-id={coupon.id}
+                    className={`p-4 space-y-3 ${
+                      isHighlighted ? 'bg-amber-50/80 ring-2 ring-inset ring-amber-400' : ''
+                    }`}
+                  >
                     <div className="flex items-center justify-between">
                       <span className="font-mono font-bold text-slate-900 px-2 py-0.5 bg-slate-100 rounded text-sm border border-slate-200">
                         {coupon.code}

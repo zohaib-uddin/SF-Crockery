@@ -1,26 +1,35 @@
 import React from 'react';
 import { ProductCard } from './ProductCard.jsx';
+import { ProductSkeleton } from './ProductSkeleton.jsx';
 import { PackageOpen, RotateCcw } from 'lucide-react';
 import { useStore } from '../store/useStore.ts';
 
 export const ProductGrid = ({ products = [] }) => {
-  const { resetFilters, gridColumns } = useStore();
+  const { resetFilters, gridColumns, isCatalogLoading } = useStore();
 
   // If user used the reference's column switcher, respect it; otherwise use the responsive breakpoints from requirement:
   // "Responsive Breakpoints: grid-cols-1 (mobile), grid-cols-2 (tablet md:), grid-cols-3 (small desktop lg:), grid-cols-4 (large desktop xl:)."
   const getGridClasses = () => {
     if (gridColumns === 2) {
-      return 'grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6';
+      return 'grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5';
     }
     if (gridColumns === 3) {
-      return 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6';
+      return 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-3.5';
     }
     if (gridColumns === 5) {
-      return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-5';
+      return 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-3';
     }
-    // Default 4-column responsive layout specified by prompt
-    return 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6';
+    // Default crisp 4-column desktop responsive layout
+    return 'grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-3.5';
   };
+
+  if (isCatalogLoading && (!products || products.length === 0)) {
+    return (
+      <div className={getGridClasses()}>
+        <ProductSkeleton count={8} />
+      </div>
+    );
+  }
 
   if (!products || products.length === 0) {
     return (

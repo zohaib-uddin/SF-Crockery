@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { pool } from '../config/db.ts';
 import { ContactMessage, CreateMessageDTO } from '../types/store.ts';
+import { notifyAdmin } from './notificationController.ts';
 
 // In-memory fallback for messages in offline development mode
 export const fallbackMessages: ContactMessage[] = [
@@ -92,6 +93,14 @@ export const sendMessage = async (req: Request, res: Response): Promise<void> =>
 
       const createdMessage = result.rows[0];
 
+      notifyAdmin(
+        'contact_message',
+        'New Contact Message',
+        `${trimmedName} sent a message: "${trimmedSubject}"`,
+        null,
+        { link: `/admin/messages?highlight=${createdMessage.id}` }
+      ).catch(() => {});
+
       res.status(201).json({
         success: true,
         message: 'Thank you for reaching out to SM Crockery! Your message has been received and our team will get back to you shortly.',
@@ -112,6 +121,14 @@ export const sendMessage = async (req: Request, res: Response): Promise<void> =>
       };
 
       fallbackMessages.push(newMessage);
+
+      notifyAdmin(
+        'contact_message',
+        'New Contact Message',
+        `${trimmedName} sent a message: "${trimmedSubject}"`,
+        null,
+        { link: `/admin/messages?highlight=${newMessage.id}` }
+      ).catch(() => {});
 
       res.status(201).json({
         success: true,

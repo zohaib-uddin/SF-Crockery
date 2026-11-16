@@ -7,6 +7,12 @@ import {
   forgotPassword,
   resetPassword,
 } from '../controllers/authController.ts';
+import {
+  sendOtp,
+  verifyOtp,
+  guestCheckoutAccount,
+  resetPasswordWithOtp,
+} from '../controllers/otpController.ts';
 import { authMiddleware } from '../middleware/authMiddleware.ts';
 import { authLimiter } from '../middleware/rateLimiter.ts';
 import { validateRequest } from '../middleware/validateRequest.ts';
@@ -18,6 +24,13 @@ import {
 } from '../schemas/auth.schema.ts';
 
 const router = Router();
+
+// OTP Endpoints (Checkout, Register & Password Recovery)
+router.post('/send-otp', sendOtp);
+router.post('/verify-otp', verifyOtp);
+router.post('/guest-checkout-account', guestCheckoutAccount);
+router.post('/reset-password-otp', resetPasswordWithOtp);
+
 
 /**
  * @swagger

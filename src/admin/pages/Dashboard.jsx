@@ -29,10 +29,10 @@ export const Dashboard = () => {
   const { get, loading } = useAdminApi();
 
   const [overview, setOverview] = useState({
-    totalRevenue: 284500,
-    totalOrders: 32,
-    totalCustomers: 18,
-    pendingOrders: 5,
+    totalRevenue: 0,
+    totalOrders: 0,
+    totalCustomers: 0,
+    pendingOrders: 0,
   });
 
   const [salesData, setSalesData] = useState([]);
@@ -64,12 +64,7 @@ export const Dashboard = () => {
       if (salesRes.success && Array.isArray(salesRes.data)) {
         setSalesData(salesRes.data);
       } else {
-        // Fallback realistic 30-day curve if empty
-        const dummyChart = Array.from({ length: 14 }).map((_, i) => ({
-          date: `Day ${i + 1}`,
-          revenue: Math.floor(15000 + Math.random() * 45000),
-        }));
-        setSalesData(dummyChart);
+        setSalesData([]);
       }
 
       // 3. Fetch Top Selling Products
@@ -77,13 +72,7 @@ export const Dashboard = () => {
       if (topProductsRes.success && Array.isArray(topProductsRes.data)) {
         setTopProducts(topProductsRes.data);
       } else {
-        setTopProducts([
-          { name: 'Imperial 72-Piece Set', total_sold: 28, total_revenue: 1358000 },
-          { name: 'Nordic 32-Piece Set', total_sold: 19, total_revenue: 376200 },
-          { name: 'Crystal Wine Goblets (6)', total_sold: 16, total_revenue: 232000 },
-          { name: 'Granite Non-Stick Pan Set', total_sold: 14, total_revenue: 175000 },
-          { name: 'Royal Ceramic Teapot', total_sold: 11, total_revenue: 41800 },
-        ]);
+        setTopProducts([]);
       }
 
       // 4. Fetch Recent Orders
@@ -91,62 +80,16 @@ export const Dashboard = () => {
       if (recentOrdersRes.success && Array.isArray(recentOrdersRes.data)) {
         setRecentOrders(recentOrdersRes.data.slice(0, 5));
       } else {
-        setRecentOrders([
-          {
-            id: 1,
-            order_number: 'SM-202611-9481',
-            customer_name: 'Ayesha Malik',
-            status: 'processing',
-            total_amount: 48500,
-            created_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-          },
-          {
-            id: 2,
-            order_number: 'SM-202611-9480',
-            customer_name: 'Bilal Khan',
-            status: 'delivered',
-            total_amount: 19800,
-            created_at: new Date(Date.now() - 3600000 * 8).toISOString(),
-          },
-          {
-            id: 3,
-            order_number: 'SM-202611-9479',
-            customer_name: 'Dr. Usman Ali',
-            status: 'pending',
-            total_amount: 14500,
-            created_at: new Date(Date.now() - 3600000 * 14).toISOString(),
-          },
-          {
-            id: 4,
-            order_number: 'SM-202611-9478',
-            customer_name: 'Zainab Bibi',
-            status: 'delivered',
-            total_amount: 68300,
-            created_at: new Date(Date.now() - 86400000).toISOString(),
-          },
-          {
-            id: 5,
-            order_number: 'SM-202611-9477',
-            customer_name: 'Hamza Sheikh',
-            status: 'cancelled',
-            total_amount: 8500,
-            created_at: new Date(Date.now() - 86400000 * 2).toISOString(),
-          },
-        ]);
+        setRecentOrders([]);
       }
 
-      // 5. Fetch Low Stock Products
+      // 5. Fetch Low Stock Products (critical stock <= 5)
       const productsRes = await get('/products?limit=50', { showErrorToast: false });
       if (productsRes.success && productsRes.data?.products) {
-        const low = productsRes.data.products.filter((p) => p.stock_quantity < 10);
-        setLowStockProducts(low.slice(0, 4));
+        const low = productsRes.data.products.filter((p) => Number(p.stock_quantity) <= 5);
+        setLowStockProducts(low.slice(0, 6));
       } else {
-        setLowStockProducts([
-          { id: 1, name: 'Imperial 72-Piece Bone China Dinner Set', stock_quantity: 4, price: 48500 },
-          { id: 2, name: '24K Gold Filigree Soup Tureen', stock_quantity: 2, price: 18500 },
-          { id: 3, name: 'Bohemian Cut Crystal Decanter', stock_quantity: 5, price: 12000 },
-          { id: 4, name: 'Nordic Stoneware Salad Bowls (4 Pcs)', stock_quantity: 7, price: 6800 },
-        ]);
+        setLowStockProducts([]);
       }
     } finally {
       setIsRefreshing(false);
@@ -172,7 +115,7 @@ export const Dashboard = () => {
         return 'bg-rose-50 text-rose-700 border-rose-200';
       default:
         return 'bg-slate-50 text-slate-700 border-slate-200';
-    }
+    }e
   };
 
   return (
@@ -365,31 +308,38 @@ export const Dashboard = () => {
               </div>
             </div>
 
-            <div className="h-60 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={topProducts} layout="vertical" margin={{ left: 10, right: 10, top: 0, bottom: 0 }}>
-                  <XAxis type="number" hide />
-                  <YAxis
-                    dataKey="name"
-                    type="category"
-                    tick={{ fontSize: 10, fill: '#475569' }}
-                    width={110}
-                    tickLine={false}
-                    axisLine={false}
-                    tickFormatter={(val) => (val.length > 14 ? `${val.slice(0, 14)}...` : val)}
-                  />
-                  <Tooltip
-                    formatter={(val) => [`${val} units sold`, 'Quantity']}
-                    contentStyle={{
-                      backgroundColor: '#0F172A',
-                      borderRadius: '8px',
-                      color: '#fff',
-                      fontSize: '11px',
-                    }}
-                  />
-                  <Bar dataKey="total_sold" fill="#3B82F6" radius={[0, 6, 6, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+            <div className="h-60 w-full flex items-center justify-center">
+              {topProducts.length === 0 ? (
+                <div className="text-center text-slate-400 text-xs py-12">
+                  <FiShoppingBag className="w-8 h-8 mx-auto mb-2 opacity-40" />
+                  <p>No products sold yet.</p>
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={topProducts} layout="vertical" margin={{ left: 10, right: 10, top: 0, bottom: 0 }}>
+                    <XAxis type="number" hide />
+                    <YAxis
+                      dataKey="name"
+                      type="category"
+                      tick={{ fontSize: 10, fill: '#475569' }}
+                      width={110}
+                      tickLine={false}
+                      axisLine={false}
+                      tickFormatter={(val) => (val.length > 14 ? `${val.slice(0, 14)}...` : val)}
+                    />
+                    <Tooltip
+                      formatter={(val) => [`${val} units sold`, 'Quantity']}
+                      contentStyle={{
+                        backgroundColor: '#0F172A',
+                        borderRadius: '8px',
+                        color: '#fff',
+                        fontSize: '11px',
+                      }}
+                    />
+                    <Bar dataKey="total_sold" fill="#3B82F6" radius={[0, 6, 6, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </div>
 
@@ -433,34 +383,44 @@ export const Dashboard = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {recentOrders.map((order) => (
-                  <tr key={order.id} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="py-3.5 px-4 font-mono font-medium text-blue-600">
-                      {order.order_number}
-                    </td>
-                    <td className="py-3.5 px-4 font-medium text-slate-800">
-                      {order.customer_name}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-400">
-                      {new Date(order.created_at).toLocaleDateString('en-PK', {
-                        month: 'short',
-                        day: 'numeric',
-                      })}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border ${getStatusBadge(
-                          order.status
-                        )}`}
-                      >
-                        {order.status}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-bold text-slate-900">
-                      {formatPKR(order.total_amount)}
+                {recentOrders.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-12 text-center text-slate-400">
+                      No customer orders have been recorded yet.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  recentOrders.map((order) => (
+                    <tr key={order.id} className="hover:bg-slate-50/60 transition-colors">
+                      <td className="py-3.5 px-4 font-mono font-medium text-blue-600">
+                        <Link to={`/admin/orders/${order.id}`} className="hover:underline">
+                          {order.order_number}
+                        </Link>
+                      </td>
+                      <td className="py-3.5 px-4 font-medium text-slate-800">
+                        {order.customer_name}
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-400">
+                        {new Date(order.created_at).toLocaleDateString('en-PK', {
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border ${getStatusBadge(
+                            order.status
+                          )}`}
+                        >
+                          {order.status}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-bold text-slate-900">
+                        {formatPKR(order.total_amount)}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -476,35 +436,42 @@ export const Dashboard = () => {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 text-sm">Low Stock Alerts</h3>
-                  <p className="text-[11px] text-slate-400">Units remaining &lt; 10</p>
+                  <p className="text-[11px] text-slate-400">Stock &le; 5 units</p>
                 </div>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                Action Needed
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${lowStockProducts.length > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                {lowStockProducts.length > 0 ? `${lowStockProducts.length} Critical` : 'Stock Healthy'}
               </span>
             </div>
 
             <div className="space-y-3">
-              {lowStockProducts.map((prod) => (
-                <div
-                  key={prod.id}
-                  className="p-3 rounded-xl border border-amber-100/80 bg-amber-50/30 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-900 truncate">
-                      {prod.name}
-                    </p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      {formatPKR(prod.price)}
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="inline-block px-2 py-0.5 bg-red-100 text-red-700 font-bold text-xs rounded-md">
-                      {prod.stock_quantity} left
-                    </span>
-                  </div>
+              {lowStockProducts.length === 0 ? (
+                <div className="py-8 text-center text-slate-400 text-xs">
+                  <p className="text-emerald-600 font-semibold mb-1">Inventory in good shape</p>
+                  <p>No products currently have &le; 5 units remaining.</p>
                 </div>
-              ))}
+              ) : (
+                lowStockProducts.map((prod) => (
+                  <div
+                    key={prod.id}
+                    className="p-3 rounded-xl border border-amber-100/80 bg-amber-50/30 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-slate-900 truncate">
+                        {prod.name}
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {formatPKR(prod.price)}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span className="inline-block px-2 py-0.5 bg-red-100 text-red-700 font-bold text-xs rounded-md">
+                        {prod.stock_quantity} left
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 

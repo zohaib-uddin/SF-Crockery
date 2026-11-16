@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import { pool } from '../config/db.ts';
 import { AuthenticatedRequest } from '../types/auth.ts';
 import { Review, CreateReviewDTO } from '../types/interactions.ts';
+import { fallbackOrders } from './orderController.ts';
+import { notifyAdmin } from './notificationController.ts';
 
 // In-memory fallback reviews for offline development mode
 export let fallbackReviews: Review[] = [
@@ -61,12 +63,115 @@ export const recalculateProductRatingsInDb = async (productId: number): Promise<
 };
 
 /**
+ * Helper to check if a user has purchased a product and the order was delivered AND paid
+ */
+export const verifyPurchaseEligibility = async (
+  userId: string,
+  userEmail: string | undefined,
+  productId: number
+): Promise<{ eligible: boolean; message: string; reason?: string }> => {
+  // 1. Check in-memory fallbackOrders
+  const memoryMatch = fallbackOrders.find((ord) => {
+    const isUserOrder =
+      String(ord.user_id) === String(userId) ||
+      (userEmail && String(ord.user_id).toLowerCase() === userEmail.toLowerCase()) ||
+      (userEmail && typeof ord.shipping_address === 'object' && (ord.shipping_address as any)?.email?.toLowerCase() === userEmail.toLowerCase());
+
+    if (!isUserOrder) return false;
+
+    const isDelivered = (ord.status || '').toLowerCase() === 'delivered';
+    const isPaid = (ord.payment_status || '').toLowerCase() === 'paid';
+
+    if (!isDelivered || !isPaid) return false;
+
+    const hasItem = Array.isArray(ord.items) && ord.items.some(
+      (it: any) => Number(it.product_id) === Number(productId) || String(it.product_id) === String(productId)
+    );
+
+    return hasItem;
+  });
+
+  if (memoryMatch) {
+    return { eligible: true, message: 'Verified purchase confirmed. You are eligible to review this product.' };
+  }
+
+  // 2. Check Database if active
+  if (!isDbPlaceholder()) {
+    try {
+      const dbQuery = `
+        SELECT o.id, o.status, o.payment_status
+        FROM orders o
+        JOIN order_items oi ON o.id = oi.order_id
+        WHERE (o.user_id::text = $1 OR o.user_id::text = $2 OR o.shipping_address->>'email' ILIKE $2)
+          AND LOWER(o.status) = 'delivered'
+          AND LOWER(o.payment_status) = 'paid'
+          AND oi.product_id = $3
+        LIMIT 1
+      `;
+      const res = await pool.query(dbQuery, [userId, userEmail || '', productId]);
+      if (res.rows.length > 0) {
+        return { eligible: true, message: 'Verified purchase confirmed. You are eligible to review this product.' };
+      }
+    } catch (err: any) {
+      console.warn('⚠️ DB purchase eligibility check error:', err.message);
+    }
+  }
+
+  return {
+    eligible: false,
+    reason: 'not_purchased_or_delivered',
+    message: 'Only verified customers who purchased and received this product with confirmed payment (Delivered & Paid) can submit a review.',
+  };
+};
+
+/**
+ * GET /api/reviews/product/:productId/eligibility
+ * Checks whether the authenticated user has purchased, received and paid for this product.
+ */
+export const checkProductReviewEligibility = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.user?.id;
+    const userEmail = req.user?.email;
+
+    if (!userId) {
+      res.status(200).json({
+        success: true,
+        eligible: false,
+        reason: 'unauthenticated',
+        message: 'Please sign in to your customer account to write a review.',
+      });
+      return;
+    }
+
+    const productId = parseInt(req.params.productId, 10);
+    if (isNaN(productId) || productId <= 0) {
+      res.status(400).json({ success: false, message: 'Valid productId is required.' });
+      return;
+    }
+
+    const result = await verifyPurchaseEligibility(userId, userEmail, productId);
+    res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (error: any) {
+    console.error('❌ Error in checkProductReviewEligibility:', error);
+    res.status(500).json({ success: false, message: 'Failed to check review eligibility.' });
+  }
+};
+
+/**
  * POST /api/reviews
  * Protected: Create a review for a product (defaults to is_approved = false).
+ * Enforces strict validation: user must have a delivered and paid order containing the product.
  */
 export const createReview = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const userId = req.user?.id;
+    const userEmail = req.user?.email;
     if (!userId) {
       res.status(401).json({ success: false, message: 'Unauthorized. Please log in.' });
       return;
@@ -89,6 +194,17 @@ export const createReview = async (req: AuthenticatedRequest, res: Response): Pr
 
     if (!comment || typeof comment !== 'string' || comment.trim() === '') {
       res.status(400).json({ success: false, message: 'Review comment cannot be empty.' });
+      return;
+    }
+
+    // Strict Purchase Validation Check
+    const eligibility = await verifyPurchaseEligibility(userId, userEmail, numericProductId);
+    if (!eligibility.eligible) {
+      res.status(403).json({
+        success: false,
+        message: eligibility.message,
+        reason: eligibility.reason,
+      });
       return;
     }
 
@@ -143,10 +259,20 @@ export const createReview = async (req: AuthenticatedRequest, res: Response): Pr
         validImages,
       ]);
 
+      const createdReview = insertResult.rows[0];
+
+      notifyAdmin(
+        'review_created',
+        'New Product Review',
+        `${userName} submitted a ${numericRating}-star review for product #${numericProductId}.`,
+        userId,
+        { link: `/admin/reviews?highlight=${createdReview.id}` }
+      ).catch(() => {});
+
       res.status(201).json({
         success: true,
         message: 'Review submitted successfully and is pending approval.',
-        data: insertResult.rows[0],
+        data: createdReview,
       });
     } else {
       // In-memory fallback
@@ -176,6 +302,14 @@ export const createReview = async (req: AuthenticatedRequest, res: Response): Pr
       };
 
       fallbackReviews.unshift(newReview);
+
+      notifyAdmin(
+        'review_created',
+        'New Product Review',
+        `${newReview.user_name} submitted a ${numericRating}-star review for product #${numericProductId}.`,
+        userId,
+        { link: `/admin/reviews?highlight=${newReview.id}` }
+      ).catch(() => {});
 
       res.status(201).json({
         success: true,

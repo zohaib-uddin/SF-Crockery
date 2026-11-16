@@ -14,6 +14,8 @@ import { ContactPage } from './pages/ContactPage.jsx';
 import { ReturnRefundPage } from './pages/ReturnRefundPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { SignupPage } from './pages/SignupPage.jsx';
+import { TrackOrderPage } from './pages/TrackOrderPage.jsx';
+import { OrderDetailPage } from './pages/OrderDetailPage.jsx';
 
 // Admin Panel components, layouts & pages
 import { AdminLoginPage } from './admin/pages/AdminLoginPage.jsx';
@@ -38,6 +40,8 @@ import { BroadcastFormPage } from './admin/pages/notifications/BroadcastFormPage
 import { SettingsPage } from './admin/pages/settings/SettingsPage.jsx';
 import { AdminProfile } from './admin/pages/settings/AdminProfile.jsx';
 
+import { useStore } from './store/useStore.ts';
+
 // Scroll to top on route navigation
 const ScrollToTop: React.FC = () => {
   const { pathname } = useLocation();
@@ -50,6 +54,11 @@ const ScrollToTop: React.FC = () => {
 };
 
 export default function App() {
+  const fetchCatalog = useStore((s) => s.fetchCatalog);
+
+  useEffect(() => {
+    fetchCatalog();
+  }, [fetchCatalog]);
   return (
     <BrowserRouter>
       <ScrollToTop />
@@ -124,6 +133,7 @@ export default function App() {
             <MainLayout>
               <Routes>
                 <Route path="/" element={<HomePage />} />
+                <Route path="/product/:slug" element={<ProductDetailsPage />} />
                 <Route path="/product/:id" element={<ProductDetailsPage />} />
                 <Route path="/checkout" element={<CheckoutPage />} />
                 <Route path="/dashboard" element={<DashboardPage />} />
@@ -132,6 +142,9 @@ export default function App() {
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/contact" element={<ContactPage />} />
                 <Route path="/return-refund" element={<ReturnRefundPage />} />
+                <Route path="/track-order" element={<TrackOrderPage />} />
+                <Route path="/order/:id" element={<OrderDetailPage />} />
+                <Route path="/orders/:id" element={<OrderDetailPage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/signup" element={<SignupPage />} />
                 <Route path="*" element={<HomePage />} />

@@ -20,8 +20,8 @@ cloudinary.config({
  * @returns Promise<string> Resolves with the secure hosted image URL
  */
 export const uploadToCloudinary = async (
-  fileBuffer: Buffer,
-  folderName: string
+  input: Buffer | string,
+  folderName: string = 'sm-crockery/products'
 ): Promise<string> => {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
   const apiKey = process.env.CLOUDINARY_API_KEY;
@@ -35,11 +35,31 @@ export const uploadToCloudinary = async (
     apiSecret &&
     apiSecret !== 'your_api_secret';
 
+  // If input is a string (e.g., base64 data URL)
+  if (typeof input === 'string') {
+    if (!isConfigured) {
+      return input;
+    }
+
+    try {
+      const result = await cloudinary.uploader.upload(input, {
+        folder: folderName,
+        resource_type: 'image',
+        transformation: [{ quality: 'auto', fetch_format: 'auto' }],
+      });
+      return result.secure_url;
+    } catch (err: any) {
+      console.warn('⚠️ Cloudinary string upload warning:', err.message);
+      return input;
+    }
+  }
+
+  // Buffer input
   if (!isConfigured) {
     console.warn(
       '⚠️ Cloudinary credentials missing in .env (CLOUDINARY_CLOUD_NAME/API_KEY). Using secure inline data URL for offline development.'
     );
-    const base64Data = fileBuffer.toString('base64');
+    const base64Data = input.toString('base64');
     return `data:image/webp;base64,${base64Data}`;
   }
 
@@ -60,7 +80,7 @@ export const uploadToCloudinary = async (
       }
     );
 
-    stream.end(fileBuffer);
+    stream.end(input);
   });
 };
 

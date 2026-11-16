@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   createReview,
   getProductReviews,
+  checkProductReviewEligibility,
   approveReview,
   deleteReview,
 } from '../controllers/reviewController.ts';
@@ -16,6 +17,13 @@ const router = Router();
  * @access  Private
  */
 router.post('/', authMiddleware, createReview);
+
+/**
+ * @route   GET /api/reviews/product/:productId/eligibility
+ * @desc    Check whether current authenticated customer is eligible to review
+ * @access  Private
+ */
+router.get('/product/:productId/eligibility', authMiddleware, checkProductReviewEligibility);
 
 /**
  * @route   GET /api/reviews/product/:productId

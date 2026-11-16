@@ -6,6 +6,7 @@ import {
   ValidateCouponDTO,
   CouponValidationResult,
 } from '../types/orders.ts';
+import { notifyAdmin } from './notificationController.ts';
 
 // In-memory fallback coupons for offline / development mode
 let fallbackCoupons: Coupon[] = [
@@ -40,6 +41,66 @@ let fallbackCoupons: Coupon[] = [
 
 let nextCouponId = 4;
 
+const checkedCouponAlerts = new Set<string>();
+let lastCouponCheckAt = 0;
+
+export const checkCouponsExpiryNotifications = async (force = false): Promise<void> => {
+  try {
+    const now = Date.now();
+    if (!force && now - lastCouponCheckAt < 30_000) return;
+    lastCouponCheckAt = now;
+
+    const oneDayMs = 24 * 60 * 60 * 1000;
+
+    let couponsToCheck: Coupon[] = [];
+    if (!isDbPlaceholder()) {
+      try {
+        const res = await pool.query('SELECT * FROM coupons');
+        couponsToCheck = res.rows;
+      } catch (_) {
+        couponsToCheck = fallbackCoupons;
+      }
+    } else {
+      couponsToCheck = fallbackCoupons;
+    }
+
+    for (const c of couponsToCheck) {
+      if (!c.end_date || !c.is_active) continue;
+      const endMs = new Date(c.end_date).getTime();
+      const diff = endMs - now;
+
+      if (diff <= 0) {
+        const alertKey = `expired_${c.id}_${c.code}`;
+        if (!checkedCouponAlerts.has(alertKey)) {
+          checkedCouponAlerts.add(alertKey);
+          await notifyAdmin(
+            'coupon_expired',
+            'Coupon Expired',
+            `Coupon code "${c.code}" has expired.`,
+            null,
+            { link: `/admin/coupons?highlight=${c.id}`, deduplicate: true }
+          ).catch(() => {});
+        }
+      } else if (diff <= oneDayMs) {
+        const alertKey = `expiring_${c.id}_${c.code}`;
+        if (!checkedCouponAlerts.has(alertKey)) {
+          checkedCouponAlerts.add(alertKey);
+          const hoursLeft = Math.max(1, Math.round(diff / (60 * 60 * 1000)));
+          await notifyAdmin(
+            'coupon_expiring',
+            'Coupon Expiring Soon',
+            `Coupon code "${c.code}" will expire in ${hoursLeft} hours.`,
+            null,
+            { link: `/admin/coupons?highlight=${c.id}`, deduplicate: true }
+          ).catch(() => {});
+        }
+      }
+    }
+  } catch (err: any) {
+    console.warn('⚠️ Error checking coupon expiration:', err.message);
+  }
+};
+
 const isDbPlaceholder = (): boolean => {
   const url = process.env.DATABASE_URL;
   return !url || url.includes('YOUR_RESETTED_PASSWORD');
@@ -51,7 +112,7 @@ const isDbPlaceholder = (): boolean => {
  */
 export const validateCoupon = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { code, cartTotal }: ValidateCouponDTO = req.body;
+    const { code, cartTotal, subtotal }: any = req.body;
 
     if (!code || typeof code !== 'string' || code.trim() === '') {
       res.status(400).json({
@@ -61,7 +122,8 @@ export const validateCoupon = async (req: Request, res: Response): Promise<void>
       return;
     }
 
-    const numericTotal = Number(cartTotal);
+    const rawTotal = cartTotal !== undefined ? cartTotal : subtotal;
+    const numericTotal = Number(rawTotal);
     if (isNaN(numericTotal) || numericTotal < 0) {
       res.status(400).json({
         success: false,
@@ -339,6 +401,7 @@ export const createCoupon = async (req: Request, res: Response): Promise<void> =
  */
 export const getAllCoupons = async (req: Request, res: Response): Promise<void> => {
   try {
+    checkCouponsExpiryNotifications().catch(() => {});
     if (!isDbPlaceholder()) {
       const result = await pool.query('SELECT * FROM coupons ORDER BY created_at DESC');
       res.status(200).json({

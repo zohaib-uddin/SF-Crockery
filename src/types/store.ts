@@ -66,35 +66,63 @@ export interface Address {
   full_name: string;
   phone: string;
   address: string;
+  street_address?: string | null;
+  house_apartment?: string | null;
+  landmark?: string | null;
   city: string;
+  province?: string | null;
   postal_code: string | null;
   country: string;
   special_instructions: string | null;
   is_primary: boolean;
+  is_default?: boolean;
   created_at?: string;
   updated_at?: string;
 }
 
 export interface CreateAddressDTO {
-  full_name: string;
+  full_name?: string;
+  fullName?: string;
   phone: string;
-  address: string;
+  address?: string;
+  street_address?: string;
+  streetAddress?: string;
+  house_apartment?: string;
+  houseApartment?: string;
+  landmark?: string;
   city: string;
+  province?: string;
   postal_code?: string;
+  postalCode?: string;
   country?: string;
   special_instructions?: string;
+  specialInstructions?: string;
   is_primary?: boolean;
+  is_default?: boolean;
+  isDefault?: boolean;
+  deduplicate?: boolean;
 }
 
 export interface UpdateAddressDTO {
   full_name?: string;
+  fullName?: string;
   phone?: string;
   address?: string;
+  street_address?: string;
+  streetAddress?: string;
+  house_apartment?: string;
+  houseApartment?: string;
+  landmark?: string;
   city?: string;
+  province?: string;
   postal_code?: string;
+  postalCode?: string;
   country?: string;
   special_instructions?: string;
+  specialInstructions?: string;
   is_primary?: boolean;
+  is_default?: boolean;
+  isDefault?: boolean;
 }
 
 export interface ContactMessage {

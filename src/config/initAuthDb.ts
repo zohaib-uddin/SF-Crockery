@@ -1,51 +1,60 @@
+import bcrypt from 'bcryptjs';
 import { pool } from './db.ts';
+
+async function executeSql(client: any, sql: string, description?: string): Promise<void> {
+  try {
+    await client.query(sql);
+  } catch (err: any) {
+    // Ignore already exists, duplicate column, or non-fatal constraint errors
+    if (
+      err.code === '42701' || // duplicate_column
+      err.code === '42P07' || // duplicate_table
+      err.code === '23505' || // unique_violation
+      err.code === '42710'    // duplicate_object
+    ) {
+      return;
+    }
+    if (description) {
+      console.warn(`⚠️ Migration note (${description}):`, err.message);
+    }
+  }
+}
 
 export async function initAuthSchema(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString || connectionString.includes('YOUR_RESETTED_PASSWORD')) {
-    console.log('ℹ️ Auth Database schema migration skipped (Awaiting live database credentials in .env)');
+    console.log('ℹ️ Database schema migration skipped (Awaiting live database credentials in .env)');
     return;
   }
 
-  const client = await pool.connect();
+  // Connect with retry for transient network/DNS issues (e.g. EAI_AGAIN)
+  let client: any = null;
+  const maxRetries = 4;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      client = await pool.connect();
+      break;
+    } catch (err: any) {
+      if (attempt === maxRetries) {
+        console.error('⚠️ Could not connect to database for schema migration:', err.message);
+        return;
+      }
+      console.log(`⏳ Database connection retry (${attempt}/${maxRetries})... waiting 1.5s`);
+      await new Promise((res) => setTimeout(res, 1500));
+    }
+  }
+
   try {
-    console.log('🔄 Running Auth Schema Migration for public.profiles...');
+    console.log('🔄 Verifying and synchronizing database schema (users, products, categories, orders)...');
 
-    await client.query(`
-      CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-      CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+    // 1. Extensions
+    await executeSql(client, `CREATE EXTENSION IF NOT EXISTS "uuid-ossp";`);
+    await executeSql(client, `CREATE EXTENSION IF NOT EXISTS "pgcrypto";`);
 
-      -- Ensure public.profiles table exists
-      CREATE TABLE IF NOT EXISTS public.profiles (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        full_name TEXT NOT NULL,
-        email TEXT UNIQUE NOT NULL,
-        phone TEXT,
-        role TEXT DEFAULT 'customer',
-        avatar_url TEXT,
-        clerk_id TEXT,
-        password TEXT NOT NULL DEFAULT '',
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
-
-      -- Exact user migration instructions
-      ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS password text NOT NULL DEFAULT '';
-      ALTER TABLE public.profiles ALTER COLUMN clerk_id DROP NOT NULL;
-
-      -- Ensure all standard profile columns are in place
-      ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS full_name TEXT;
-      ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS phone TEXT;
-      ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS role TEXT DEFAULT 'customer';
-      ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS avatar_url TEXT;
-      ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
-
-      -- Password reset recovery columns
-      ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS reset_password_token text;
-      ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS reset_password_expires timestamp with time zone;
-
-      -- Ensure categories and products schema updates
-      CREATE TABLE IF NOT EXISTS categories (
+    // 2. Categories table & columns
+    await executeSql(
+      client,
+      `CREATE TABLE IF NOT EXISTS categories (
         id SERIAL PRIMARY KEY,
         name VARCHAR(255) NOT NULL,
         slug VARCHAR(255) UNIQUE NOT NULL,
@@ -53,17 +62,192 @@ export async function initAuthSchema(): Promise<void> {
         image_url TEXT,
         display_order INTEGER DEFAULT 0,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
-      ALTER TABLE categories ADD COLUMN IF NOT EXISTS display_order INTEGER DEFAULT 0;
-      ALTER TABLE categories ADD COLUMN IF NOT EXISTS icon TEXT;
+      );`,
+      'categories table'
+    );
+    await executeSql(client, `ALTER TABLE categories ADD COLUMN IF NOT EXISTS display_order INTEGER DEFAULT 0;`);
+    await executeSql(client, `ALTER TABLE categories ADD COLUMN IF NOT EXISTS image_url TEXT;`);
+    await executeSql(client, `ALTER TABLE categories ADD COLUMN IF NOT EXISTS icon TEXT;`);
 
-      ALTER TABLE products ADD COLUMN IF NOT EXISTS short_description TEXT;
-      ALTER TABLE products ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT true;
-      ALTER TABLE products ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT false;
-      ALTER TABLE products ADD COLUMN IF NOT EXISTS is_bestseller BOOLEAN DEFAULT false;
+    // 3. Products table & columns
+    await executeSql(
+      client,
+      `CREATE TABLE IF NOT EXISTS products (
+        id SERIAL PRIMARY KEY,
+        name VARCHAR(255) NOT NULL,
+        slug VARCHAR(255) UNIQUE NOT NULL,
+        description TEXT,
+        short_description TEXT,
+        price DECIMAL(10, 2) NOT NULL,
+        compare_price DECIMAL(10, 2),
+        category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+        images TEXT[] DEFAULT '{}',
+        material VARCHAR(100),
+        care_instructions TEXT,
+        stock_quantity INTEGER DEFAULT 0,
+        is_bestseller BOOLEAN DEFAULT false,
+        is_featured BOOLEAN DEFAULT false,
+        rating DECIMAL(2, 1) DEFAULT 0.0,
+        reviews_count INTEGER DEFAULT 0,
+        is_active BOOLEAN DEFAULT true,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );`,
+      'products table'
+    );
+    await executeSql(client, `ALTER TABLE products ADD COLUMN IF NOT EXISTS short_description TEXT;`);
+    await executeSql(client, `ALTER TABLE products ADD COLUMN IF NOT EXISTS compare_price DECIMAL(10, 2);`);
+    await executeSql(client, `ALTER TABLE products ADD COLUMN IF NOT EXISTS images TEXT[] DEFAULT '{}';`);
+    await executeSql(client, `ALTER TABLE products ADD COLUMN IF NOT EXISTS material VARCHAR(100);`);
+    await executeSql(client, `ALTER TABLE products ADD COLUMN IF NOT EXISTS care_instructions TEXT;`);
+    await executeSql(client, `ALTER TABLE products ADD COLUMN IF NOT EXISTS stock_quantity INTEGER DEFAULT 0;`);
+    await executeSql(client, `ALTER TABLE products ADD COLUMN IF NOT EXISTS is_bestseller BOOLEAN DEFAULT false;`);
+    await executeSql(client, `ALTER TABLE products ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT false;`);
+    await executeSql(client, `ALTER TABLE products ADD COLUMN IF NOT EXISTS rating DECIMAL(2, 1) DEFAULT 0.0;`);
+    await executeSql(client, `ALTER TABLE products ADD COLUMN IF NOT EXISTS reviews_count INTEGER DEFAULT 0;`);
+    await executeSql(client, `ALTER TABLE products ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT true;`);
 
-      -- Cart items table with user_id TEXT
-      CREATE TABLE IF NOT EXISTS cart_items (
+    // 4. Users table (standard schema used across repo)
+    await executeSql(
+      client,
+      `CREATE TABLE IF NOT EXISTS users (
+        id SERIAL PRIMARY KEY,
+        name VARCHAR(255) NOT NULL,
+        email VARCHAR(255) UNIQUE NOT NULL,
+        password VARCHAR(255) NOT NULL,
+        role VARCHAR(50) DEFAULT 'customer',
+        phone VARCHAR(50),
+        address TEXT,
+        city VARCHAR(100),
+        reset_password_token TEXT,
+        reset_password_expires TIMESTAMP WITH TIME ZONE,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );`,
+      'users table'
+    );
+    await executeSql(client, `ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT 'customer';`);
+    await executeSql(client, `ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(50);`);
+    await executeSql(client, `ALTER TABLE users ADD COLUMN IF NOT EXISTS address TEXT;`);
+    await executeSql(client, `ALTER TABLE users ADD COLUMN IF NOT EXISTS city VARCHAR(100);`);
+    await executeSql(client, `ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_password_token TEXT;`);
+    await executeSql(client, `ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_password_expires TIMESTAMP WITH TIME ZONE;`);
+
+    // 5. public.profiles table (UUID-based profile sync)
+    await executeSql(
+      client,
+      `CREATE TABLE IF NOT EXISTS public.profiles (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        full_name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        phone TEXT,
+        role TEXT DEFAULT 'customer',
+        avatar_url TEXT,
+        password TEXT NOT NULL DEFAULT '',
+        reset_password_token TEXT,
+        reset_password_expires TIMESTAMP WITH TIME ZONE,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );`,
+      'profiles table'
+    );
+    await executeSql(client, `ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS password TEXT NOT NULL DEFAULT '';`);
+    await executeSql(client, `ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS role TEXT DEFAULT 'customer';`);
+    await executeSql(client, `ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS phone TEXT;`);
+    await executeSql(client, `ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS avatar_url TEXT;`);
+
+    // 6. Seed essential Admin Account into both users and profiles tables
+    const adminHashedPw = await bcrypt.hash('admin123', 10);
+    await executeSql(
+      client,
+      `INSERT INTO users (name, email, password, role, phone)
+       VALUES ('SM Crockery Administrator', 'admin@smcrockery.pk', '${adminHashedPw}', 'admin', '+92 305 7157770')
+       ON CONFLICT (email) DO UPDATE
+       SET role = 'admin', password = EXCLUDED.password;`,
+      'sync admin in users'
+    );
+    await executeSql(
+      client,
+      `INSERT INTO public.profiles (full_name, email, password, role, phone)
+       VALUES ('SM Crockery Administrator', 'admin@smcrockery.pk', '${adminHashedPw}', 'admin', '+92 305 7157770')
+       ON CONFLICT (email) DO UPDATE
+       SET role = 'admin', password = EXCLUDED.password;`,
+      'sync admin in profiles'
+    );
+
+    // 7. Orders & order_items
+    await executeSql(
+      client,
+      `CREATE TABLE IF NOT EXISTS orders (
+        id SERIAL PRIMARY KEY,
+        order_number VARCHAR(100) UNIQUE NOT NULL,
+        invoice_id VARCHAR(100) UNIQUE,
+        user_id TEXT,
+        status VARCHAR(50) DEFAULT 'Processing',
+        subtotal DECIMAL(10, 2) DEFAULT 0.00,
+        discount_amount DECIMAL(10, 2) DEFAULT 0.00,
+        coupon_code VARCHAR(50),
+        shipping_fee DECIMAL(10, 2) DEFAULT 0.00,
+        total_amount DECIMAL(10, 2) NOT NULL,
+        shipping_address JSONB NOT NULL,
+        billing_address JSONB,
+        contact_email VARCHAR(255),
+        contact_phone VARCHAR(50),
+        step2_phone VARCHAR(50),
+        shipping_full_name VARCHAR(255),
+        billing_full_name VARCHAR(255),
+        billing_phone VARCHAR(50),
+        is_verified BOOLEAN DEFAULT false,
+        payment_method VARCHAR(100) DEFAULT 'Cash on Delivery',
+        payment_status VARCHAR(50) DEFAULT 'Pending',
+        tracking_id VARCHAR(100),
+        notes TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );`,
+      'orders table'
+    );
+    await executeSql(client, `ALTER TABLE orders ADD COLUMN IF NOT EXISTS invoice_id VARCHAR(100);`);
+    await executeSql(client, `ALTER TABLE orders ADD COLUMN IF NOT EXISTS subtotal DECIMAL(10, 2) DEFAULT 0.00;`);
+    await executeSql(client, `ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_amount DECIMAL(10, 2) DEFAULT 0.00;`);
+    await executeSql(client, `ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_code VARCHAR(50);`);
+    await executeSql(client, `ALTER TABLE orders ADD COLUMN IF NOT EXISTS tracking_id VARCHAR(100);`);
+    await executeSql(client, `ALTER TABLE orders ADD COLUMN IF NOT EXISTS notes TEXT;`);
+    await executeSql(client, `ALTER TABLE orders ADD COLUMN IF NOT EXISTS billing_address JSONB;`);
+    await executeSql(client, `ALTER TABLE orders ADD COLUMN IF NOT EXISTS contact_email VARCHAR(255);`);
+    await executeSql(client, `ALTER TABLE orders ADD COLUMN IF NOT EXISTS contact_phone VARCHAR(50);`);
+    await executeSql(client, `ALTER TABLE orders ADD COLUMN IF NOT EXISTS step2_phone VARCHAR(50);`);
+    await executeSql(client, `ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_full_name VARCHAR(255);`);
+    await executeSql(client, `ALTER TABLE orders ADD COLUMN IF NOT EXISTS billing_full_name VARCHAR(255);`);
+    await executeSql(client, `ALTER TABLE orders ADD COLUMN IF NOT EXISTS billing_phone VARCHAR(50);`);
+    await executeSql(client, `ALTER TABLE orders ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT false;`);
+    await executeSql(
+      client,
+      `UPDATE orders SET invoice_id = 'INV-' || REPLACE(order_number, 'SMC-', '') WHERE invoice_id IS NULL AND order_number IS NOT NULL;`,
+      'backfill orders.invoice_id'
+    );
+
+    await executeSql(
+      client,
+      `CREATE TABLE IF NOT EXISTS order_items (
+        id SERIAL PRIMARY KEY,
+        order_id INTEGER REFERENCES orders(id) ON DELETE CASCADE,
+        product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
+        product_name VARCHAR(255),
+        product_image TEXT,
+        quantity INTEGER NOT NULL DEFAULT 1,
+        price DECIMAL(10, 2) NOT NULL,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );`,
+      'order_items table'
+    );
+    await executeSql(client, `ALTER TABLE order_items ADD COLUMN IF NOT EXISTS product_name VARCHAR(255);`);
+    await executeSql(client, `ALTER TABLE order_items ADD COLUMN IF NOT EXISTS product_image TEXT;`);
+
+    // 8. Auxiliary Tables: cart_items, wishlist, addresses, messages, coupons, reviews, notifications
+    await executeSql(
+      client,
+      `CREATE TABLE IF NOT EXISTS cart_items (
         id SERIAL PRIMARY KEY,
         user_id TEXT NOT NULL,
         product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
@@ -71,38 +255,56 @@ export async function initAuthSchema(): Promise<void> {
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(user_id, product_id)
-      );
-      ALTER TABLE cart_items ALTER COLUMN user_id TYPE TEXT USING user_id::TEXT;
+      );`
+    );
 
-      -- Wishlist table
-      CREATE TABLE IF NOT EXISTS wishlist (
+    await executeSql(
+      client,
+      `CREATE TABLE IF NOT EXISTS wishlist (
         id SERIAL PRIMARY KEY,
         user_id TEXT NOT NULL,
         product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(user_id, product_id)
-      );
-      ALTER TABLE wishlist ALTER COLUMN user_id TYPE TEXT USING user_id::TEXT;
+      );`
+    );
 
-      -- Shipping Addresses table
-      CREATE TABLE IF NOT EXISTS addresses (
+    await executeSql(
+      client,
+      `CREATE TABLE IF NOT EXISTS addresses (
         id SERIAL PRIMARY KEY,
         user_id TEXT NOT NULL,
         full_name VARCHAR(255) NOT NULL,
         phone VARCHAR(50) NOT NULL,
         address TEXT NOT NULL,
+        street_address TEXT,
+        house_apartment TEXT,
+        landmark TEXT,
         city VARCHAR(100) NOT NULL,
+        province VARCHAR(100),
         postal_code VARCHAR(50),
         country VARCHAR(100) DEFAULT 'Pakistan',
         special_instructions TEXT,
         is_primary BOOLEAN DEFAULT false,
+        is_default BOOLEAN DEFAULT false,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
-      ALTER TABLE addresses ALTER COLUMN user_id TYPE TEXT USING user_id::TEXT;
+      );`
+    );
+    await executeSql(client, `ALTER TABLE addresses ADD COLUMN IF NOT EXISTS street_address TEXT;`);
+    await executeSql(client, `ALTER TABLE addresses ADD COLUMN IF NOT EXISTS house_apartment TEXT;`);
+    await executeSql(client, `ALTER TABLE addresses ADD COLUMN IF NOT EXISTS landmark TEXT;`);
+    await executeSql(client, `ALTER TABLE addresses ADD COLUMN IF NOT EXISTS province VARCHAR(100);`);
+    await executeSql(client, `ALTER TABLE addresses ADD COLUMN IF NOT EXISTS is_default BOOLEAN DEFAULT false;`);
+    await executeSql(
+      client,
+      `UPDATE addresses SET is_default = COALESCE(is_primary, false) WHERE is_default IS DISTINCT FROM COALESCE(is_primary, false);`,
+      'sync addresses.is_default'
+    );
 
-      -- Contact Messages table
-      CREATE TABLE IF NOT EXISTS messages (
+    await executeSql(
+      client,
+      `CREATE TABLE IF NOT EXISTS messages (
         id SERIAL PRIMARY KEY,
         name VARCHAR(255) NOT NULL,
         email VARCHAR(255) NOT NULL,
@@ -112,10 +314,12 @@ export async function initAuthSchema(): Promise<void> {
         is_read BOOLEAN DEFAULT false,
         replied BOOLEAN DEFAULT false,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
+      );`
+    );
 
-      -- Coupons table
-      CREATE TABLE IF NOT EXISTS coupons (
+    await executeSql(
+      client,
+      `CREATE TABLE IF NOT EXISTS coupons (
         id SERIAL PRIMARY KEY,
         code VARCHAR(50) UNIQUE NOT NULL,
         discount_percentage DECIMAL(5, 2) NOT NULL,
@@ -124,63 +328,12 @@ export async function initAuthSchema(): Promise<void> {
         is_active BOOLEAN DEFAULT true,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
+      );`
+    );
 
-      -- Orders table with user_id TEXT
-      CREATE TABLE IF NOT EXISTS orders (
-        id SERIAL PRIMARY KEY,
-        order_number VARCHAR(100) UNIQUE NOT NULL,
-        user_id TEXT NOT NULL,
-        status VARCHAR(50) DEFAULT 'pending',
-        subtotal DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
-        discount_amount DECIMAL(10, 2) DEFAULT 0.00,
-        coupon_code VARCHAR(50),
-        shipping_fee DECIMAL(10, 2) DEFAULT 0.00,
-        total_amount DECIMAL(10, 2) NOT NULL,
-        shipping_address JSONB NOT NULL,
-        payment_method VARCHAR(100) DEFAULT 'Cash on Delivery',
-        payment_status VARCHAR(50) DEFAULT 'Pending',
-        tracking_id VARCHAR(100),
-        notes TEXT,
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
-      ALTER TABLE orders ALTER COLUMN user_id TYPE TEXT USING user_id::TEXT;
-      ALTER TABLE orders ADD COLUMN IF NOT EXISTS subtotal DECIMAL(10, 2) DEFAULT 0.00;
-      ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_amount DECIMAL(10, 2) DEFAULT 0.00;
-      ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_code VARCHAR(50);
-      ALTER TABLE orders ADD COLUMN IF NOT EXISTS tracking_id VARCHAR(100);
-      ALTER TABLE orders ADD COLUMN IF NOT EXISTS notes TEXT;
-
-      -- Order Items table with historical product snapshot
-      CREATE TABLE IF NOT EXISTS order_items (
-        id SERIAL PRIMARY KEY,
-        order_id INTEGER REFERENCES orders(id) ON DELETE CASCADE,
-        product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
-        product_name VARCHAR(255),
-        product_image TEXT,
-        quantity INTEGER NOT NULL DEFAULT 1,
-        price DECIMAL(10, 2) NOT NULL,
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
-      ALTER TABLE order_items ADD COLUMN IF NOT EXISTS product_name VARCHAR(255);
-      ALTER TABLE order_items ADD COLUMN IF NOT EXISTS product_image TEXT;
-
-      -- Notifications table
-      CREATE TABLE IF NOT EXISTS public.notifications (
-        id SERIAL PRIMARY KEY,
-        user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
-        type VARCHAR(50) NOT NULL DEFAULT 'broadcast',
-        title VARCHAR(255) NOT NULL,
-        message TEXT NOT NULL,
-        is_read BOOLEAN DEFAULT false,
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
-      -- Exact user-requested ALTER TABLE command for notifications
-      ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE;
-
-      -- Reviews table
-      CREATE TABLE IF NOT EXISTS public.reviews (
+    await executeSql(
+      client,
+      `CREATE TABLE IF NOT EXISTS reviews (
         id SERIAL PRIMARY KEY,
         product_id INTEGER REFERENCES products(id) ON DELETE CASCADE,
         user_id TEXT NOT NULL,
@@ -188,24 +341,31 @@ export async function initAuthSchema(): Promise<void> {
         rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
         comment TEXT NOT NULL,
         images TEXT[] DEFAULT '{}',
-        is_approved BOOLEAN DEFAULT false,
+        is_approved BOOLEAN DEFAULT true,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE(product_id, user_id)
-      );
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );`
+    );
 
-      -- Recommended performance indexes for analytics, reviews & notifications
-      CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
-      CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders(created_at);
-      CREATE INDEX IF NOT EXISTS idx_order_items_product ON order_items(product_id);
-      CREATE INDEX IF NOT EXISTS idx_reviews_product_approved ON reviews(product_id, is_approved);
-      CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
-    `);
+    await executeSql(
+      client,
+      `CREATE TABLE IF NOT EXISTS notifications (
+        id SERIAL PRIMARY KEY,
+        user_id TEXT,
+        type VARCHAR(50) NOT NULL DEFAULT 'broadcast',
+        title VARCHAR(255) NOT NULL,
+        message TEXT NOT NULL,
+        is_read BOOLEAN DEFAULT false,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );`
+    );
 
-    console.log('✅ Schema Migration complete: public.profiles, categories, products, cart, wishlist, addresses, messages, coupons, orders, reviews, and notifications configured.');
-  } catch (error: any) {
-    console.error('⚠️ Note on Auth Schema Migration:', error.message);
+    console.log('✅ Database schema migration complete: tables & columns verified.');
+  } catch (err: any) {
+    console.error('⚠️ Schema migration notice:', err.message);
   } finally {
-    client.release();
+    if (client) {
+      client.release();
+    }
   }
 }

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { X, RotateCcw, Check, SlidersHorizontal } from 'lucide-react';
-import { CATEGORIES } from '../data/dummyData.ts';
 import { useStore } from '../store/useStore.ts';
 
 const BRANDS = [
@@ -13,6 +12,8 @@ const BRANDS = [
 
 export const FilterSidebar = ({ isOpen = false, onClose = () => {} }) => {
   const {
+    products,
+    categories,
     selectedCategory,
     setSelectedCategory,
     selectedBrand,
@@ -22,27 +23,42 @@ export const FilterSidebar = ({ isOpen = false, onClose = () => {} }) => {
     resetFilters
   } = useStore();
 
-  const [minPrice, setMinPrice] = useState(priceRange[0].toString());
-  const [maxPrice, setMaxPrice] = useState(priceRange[1].toString());
+  const [minPrice, setMinPrice] = useState(
+    priceRange[0] > 0 ? priceRange[0].toString() : ''
+  );
+  const [maxPrice, setMaxPrice] = useState(
+    priceRange[1] > 0 ? priceRange[1].toString() : ''
+  );
 
   // Synchronize internal inputs with global store price range
   useEffect(() => {
-    setMinPrice(priceRange[0].toString());
-    setMaxPrice(priceRange[1].toString());
+    setMinPrice(priceRange[0] > 0 ? priceRange[0].toString() : '');
+    setMaxPrice(priceRange[1] > 0 ? priceRange[1].toString() : '');
   }, [priceRange]);
+
+  // Dynamically compute brands and their real-time product counts from catalog
+  const dynamicBrands = React.useMemo(() => {
+    const counts = {};
+    (products || []).forEach((p) => {
+      const b = p.brand || 'SM Crockery';
+      counts[b] = (counts[b] || 0) + 1;
+    });
+    const list = Object.entries(counts).map(([name, count]) => ({ name, count }));
+    return list.length > 0 ? list : [{ name: 'SM Crockery', count: (products || []).length }];
+  }, [products]);
 
   const handlePriceApply = (e) => {
     if (e) e.preventDefault();
     const min = parseFloat(minPrice) || 0;
-    const max = parseFloat(maxPrice) || 10000;
+    const max = parseFloat(maxPrice) || 0;
     setPriceRange([min, max]);
     if (isOpen) onClose();
   };
 
   const handleReset = () => {
     resetFilters();
-    setMinPrice('1200');
-    setMaxPrice('2000');
+    setMinPrice('');
+    setMaxPrice('');
     if (isOpen) onClose();
   };
 
@@ -50,10 +66,25 @@ export const FilterSidebar = ({ isOpen = false, onClose = () => {} }) => {
     <div className="space-y-6">
       {/* 1. PRICE FILTER BLOCK */}
       <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-2xs">
-        <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3 flex items-center justify-between">
-          <span>PRICE FILTER</span>
-          <span className="text-[10px] text-gray-400 font-normal">PKR</span>
-        </h3>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
+            <span>PRICE FILTER</span>
+            <span className="text-[10px] text-gray-400 font-normal">(PKR)</span>
+          </h3>
+          {(priceRange[0] > 0 || priceRange[1] > 0) && (
+            <button
+              type="button"
+              onClick={() => {
+                setPriceRange([0, 0]);
+                setMinPrice('');
+                setMaxPrice('');
+              }}
+              className="text-[10px] text-red-600 font-semibold hover:underline"
+            >
+              Clear
+            </button>
+          )}
+        </div>
 
         <form onSubmit={handlePriceApply} className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
@@ -66,11 +97,11 @@ export const FilterSidebar = ({ isOpen = false, onClose = () => {} }) => {
                 <input
                   type="number"
                   min="0"
-                  max="50000"
+                  max="500000"
                   value={minPrice}
                   onChange={(e) => setMinPrice(e.target.value)}
-                  placeholder="1200"
-                  className="w-full pl-11 pr-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-black focus:border-black font-medium text-gray-900"
+                  placeholder="Min"
+                  className="w-full pl-11 pr-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-black focus:border-black font-medium text-gray-900 bg-white"
                 />
               </div>
             </div>
@@ -84,11 +115,11 @@ export const FilterSidebar = ({ isOpen = false, onClose = () => {} }) => {
                 <input
                   type="number"
                   min="0"
-                  max="50000"
+                  max="500000"
                   value={maxPrice}
                   onChange={(e) => setMaxPrice(e.target.value)}
-                  placeholder="2000"
-                  className="w-full pl-11 pr-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-black focus:border-black font-medium text-gray-900"
+                  placeholder="Max"
+                  className="w-full pl-11 pr-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-black focus:border-black font-medium text-gray-900 bg-white"
                 />
               </div>
             </div>
@@ -96,7 +127,7 @@ export const FilterSidebar = ({ isOpen = false, onClose = () => {} }) => {
 
           <button
             type="submit"
-            className="w-full py-1.5 bg-[#1E60AA] hover:bg-[#164b85] active:scale-[0.99] text-white text-xs font-bold rounded shadow-2xs transition-colors cursor-pointer"
+            className="w-full py-2 bg-black hover:bg-gray-800 active:scale-[0.99] text-white text-xs font-bold rounded shadow-2xs transition-colors cursor-pointer"
           >
             Apply Price Filter
           </button>
@@ -135,7 +166,7 @@ export const FilterSidebar = ({ isOpen = false, onClose = () => {} }) => {
             </span>
           </label>
 
-          {CATEGORIES.map((cat) => {
+          {(categories || []).map((cat) => {
             const isChecked = selectedCategory.toLowerCase() === cat.name.toLowerCase();
             return (
               <label
@@ -154,7 +185,7 @@ export const FilterSidebar = ({ isOpen = false, onClose = () => {} }) => {
                   {cat.name}
                 </span>
                 <span className="text-[10px] text-gray-400 tabular-nums">
-                  ({cat.count})
+                  ({cat.products_count ?? cat.count ?? 0})
                 </span>
               </label>
             );
@@ -162,14 +193,39 @@ export const FilterSidebar = ({ isOpen = false, onClose = () => {} }) => {
         </div>
       </div>
 
-      {/* 3. BRANDS FILTER BLOCK */}
+      {/* 3. BRANDS FILTER BLOCK (Dynamic) */}
       <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-2xs">
-        <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3">
-          BRANDS
-        </h3>
-        <div className="space-y-1.5">
-          {BRANDS.map((brand) => {
-            const isChecked = selectedBrand === brand.name;
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
+            BRANDS
+          </h3>
+          {selectedBrand !== 'all' && (
+            <button
+              onClick={() => setSelectedBrand('all')}
+              className="text-[10px] text-red-600 font-semibold hover:underline"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+          {/* All Brands Option */}
+          <label className="flex items-center gap-2.5 py-1 px-1 rounded hover:bg-gray-50 cursor-pointer text-xs group">
+            <input
+              type="checkbox"
+              checked={selectedBrand === 'all'}
+              onChange={() => setSelectedBrand('all')}
+              className="w-4 h-4 rounded border-gray-300 text-black focus:ring-black cursor-pointer accent-black"
+            />
+            <span className={`flex-1 font-medium transition-colors ${
+              selectedBrand === 'all' ? 'text-red-600 font-bold' : 'text-gray-700 group-hover:text-black'
+            }`}>
+              All Brands
+            </span>
+          </label>
+
+          {dynamicBrands.map((brand) => {
+            const isChecked = selectedBrand.toLowerCase() === brand.name.toLowerCase();
             return (
               <label
                 key={brand.name}
@@ -177,11 +233,13 @@ export const FilterSidebar = ({ isOpen = false, onClose = () => {} }) => {
               >
                 <input
                   type="checkbox"
-                  checked={isChecked || (selectedBrand === 'all' && brand.name === 'SM Crockery')}
-                  onChange={(e) => setSelectedBrand(e.target.checked ? brand.name : 'all')}
+                  checked={isChecked}
+                  onChange={() => setSelectedBrand(isChecked ? 'all' : brand.name)}
                   className="w-4 h-4 rounded border-gray-300 text-black focus:ring-black cursor-pointer accent-black"
                 />
-                <span className="flex-1 text-gray-700 group-hover:text-black font-medium">
+                <span className={`flex-1 transition-colors ${
+                  isChecked ? 'font-bold text-red-600' : 'text-gray-700 group-hover:text-black'
+                }`}>
                   {brand.name}
                 </span>
                 <span className="text-[10px] text-gray-400 tabular-nums">
@@ -207,7 +265,7 @@ export const FilterSidebar = ({ isOpen = false, onClose = () => {} }) => {
   return (
     <>
       {/* Desktop Sticky Sidebar */}
-      <aside className="hidden lg:block lg:w-64 xl:w-72 shrink-0 sticky top-24 self-start">
+      <aside className="hidden lg:block lg:w-60 xl:w-64 shrink-0 sticky top-24 self-start">
         {content}
       </aside>
 

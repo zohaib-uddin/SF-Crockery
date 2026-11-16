@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   FiMail,
@@ -22,6 +23,11 @@ import {
 import api from '../../utils/api.js';
 
 export const MessageList = () => {
+  const [searchParams] = useSearchParams();
+  const highlightId = searchParams.get('highlight');
+  const [highlightedRowId, setHighlightedRowId] = useState(null);
+  const handledHighlightRef = useRef(null);
+
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -43,6 +49,12 @@ export const MessageList = () => {
   const [deletingId, setDeletingId] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  // Reply Modal State
+  const [replyModalMsg, setReplyModalMsg] = useState(null);
+  const [replySubject, setReplySubject] = useState('');
+  const [replyBody, setReplyBody] = useState('');
+  const [isSendingReply, setIsSendingReply] = useState(false);
+
   const fetchMessages = async (showRefreshIndicator = false) => {
     if (showRefreshIndicator) setIsRefreshing(true);
     else setLoading(true);
@@ -50,7 +62,7 @@ export const MessageList = () => {
     try {
       const params = new URLSearchParams();
       params.append('page', page.toString());
-      params.append('limit', limit.toString());
+      params.append('limit', (highlightId ? 100 : limit).toString());
 
       if (search.trim()) params.append('search', search.trim());
       if (statusTab === 'unread') params.append('is_read', 'false');
@@ -78,7 +90,27 @@ export const MessageList = () => {
 
   useEffect(() => {
     fetchMessages();
-  }, [page, statusTab]);
+  }, [page, statusTab, highlightId]);
+
+  useEffect(() => {
+    if (!highlightId || messages.length === 0) return;
+    if (handledHighlightRef.current === highlightId) return;
+    const match = messages.find((m) => String(m.id) === String(highlightId));
+    if (match) {
+      handledHighlightRef.current = highlightId;
+      setExpandedRowId(match.id);
+      setHighlightedRowId(match.id);
+      if (!match.is_read) {
+        handleToggleRead(match.id, false);
+      }
+      setTimeout(() => {
+        const el = document.getElementById(`message-row-${match.id}`) || document.getElementById(`message-card-${match.id}`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+      const timer = setTimeout(() => setHighlightedRowId(null), 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [highlightId, messages]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -157,6 +189,47 @@ export const MessageList = () => {
       toast.error('Failed to delete message.');
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  const openReplyModal = (msg) => {
+    setReplyModalMsg(msg);
+    setReplySubject(msg.subject ? `Re: ${msg.subject}` : 'Re: Your Inquiry with SM Crockery');
+    setReplyBody(`Dear ${msg.name},\n\nThank you for contacting SM Crockery.\n\nBest regards,\nSM Crockery Customer Support`);
+  };
+
+  const handleSendReply = async (e) => {
+    e.preventDefault();
+    if (!replyModalMsg) return;
+    if (!replyBody.trim()) {
+      toast.error('Please enter a reply message.');
+      return;
+    }
+
+    setIsSendingReply(true);
+    try {
+      const res = await api.post(`/admin/messages/${replyModalMsg.id}/reply`, {
+        replyMessage: replyBody.trim(),
+        subject: replySubject.trim(),
+      });
+
+      if (res.data?.success) {
+        toast.success(`Reply email sent to ${replyModalMsg.email}`);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === replyModalMsg.id ? { ...m, replied: true, is_read: true } : m
+          )
+        );
+        setReplyModalMsg(null);
+        setReplyBody('');
+      } else {
+        toast.error(res.data?.message || 'Failed to send reply email.');
+      }
+    } catch (err) {
+      console.error('Failed to send reply email:', err);
+      toast.error(err.response?.data?.message || 'Failed to send reply email.');
+    } finally {
+      setIsSendingReply(false);
     }
   };
 
@@ -342,11 +415,18 @@ export const MessageList = () => {
                     const isExpanded = expandedRowId === msg.id;
                     const isDeletingThis = deletingId === msg.id;
 
+                    const isHighlighted = String(highlightedRowId) === String(msg.id);
+
                     return (
                       <React.Fragment key={msg.id}>
                         <tr
-                          className={`hover:bg-slate-50/80 transition cursor-pointer ${
-                            isUnread ? 'bg-blue-50/20 font-medium' : ''
+                          id={`message-row-${msg.id}`}
+                          className={`hover:bg-slate-50/80 transition-all cursor-pointer ${
+                            isHighlighted
+                              ? 'bg-blue-50/80 ring-2 ring-inset ring-blue-500'
+                              : isUnread
+                              ? 'bg-blue-50/20 font-medium'
+                              : ''
                           }`}
                           onClick={() => toggleRowExpand(msg.id, msg.is_read)}
                         >
@@ -425,19 +505,14 @@ export const MessageList = () => {
                                   {msg.is_read ? 'Mark Unread' : 'Mark Read'}
                                 </button>
 
-                                <a
-                                  href={`mailto:${msg.email}?subject=Re: ${encodeURIComponent(
-                                    msg.subject || 'SM Crockery Inquiry'
-                                  )}&body=Dear ${encodeURIComponent(
-                                    msg.name
-                                  )},%0D%0A%0D%0AThank you for contacting SM Crockery.%0D%0A%0D%0A`}
-                                  onClick={() => handleToggleReplied(msg.id, false)}
+                                <button
+                                  onClick={() => openReplyModal(msg)}
                                   className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-900 text-white rounded-lg text-xs font-medium hover:bg-slate-800 transition shadow-sm"
-                                  title="Reply via Email Client"
+                                  title="Send Reply Email via System"
                                 >
                                   <FiSend className="w-3 h-3" />
                                   <span>Reply</span>
-                                </a>
+                                </button>
 
                                 <button
                                   onClick={() => setDeletingId(msg.id)}
@@ -479,15 +554,13 @@ export const MessageList = () => {
                                       {msg.replied ? '✓ Marked Replied' : 'Mark as Replied'}
                                     </button>
 
-                                    <a
-                                      href={`mailto:${msg.email}?subject=Re: ${encodeURIComponent(
-                                        msg.subject || 'SM Crockery Inquiry'
-                                      )}`}
+                                    <button
+                                      onClick={() => openReplyModal(msg)}
                                       className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm"
                                     >
                                       <FiSend className="w-3 h-3" />
-                                      <span>Open Email Client</span>
-                                    </a>
+                                      <span>Send Email Reply</span>
+                                    </button>
                                   </div>
                                 </div>
 
@@ -511,11 +584,19 @@ export const MessageList = () => {
                 const isUnread = !msg.is_read;
                 const isReplied = msg.replied;
                 const isExpanded = expandedRowId === msg.id;
+                const isHighlighted = String(highlightedRowId) === String(msg.id);
 
                 return (
                   <div
                     key={msg.id}
-                    className={`p-4 space-y-3 ${isUnread ? 'bg-blue-50/20' : ''}`}
+                    id={`message-card-${msg.id}`}
+                    className={`p-4 space-y-3 transition-all ${
+                      isHighlighted
+                        ? 'bg-blue-50/80 ring-2 ring-inset ring-blue-500'
+                        : isUnread
+                        ? 'bg-blue-50/20'
+                        : ''
+                    }`}
                     onClick={() => toggleRowExpand(msg.id, msg.is_read)}
                   >
                     <div className="flex items-center justify-between">
@@ -551,15 +632,13 @@ export const MessageList = () => {
                       </span>
 
                       <div className="flex items-center gap-2">
-                        <a
-                          href={`mailto:${msg.email}?subject=Re: ${encodeURIComponent(
-                            msg.subject || 'SM Crockery Inquiry'
-                          )}`}
-                          className="px-2.5 py-1 bg-slate-900 text-white rounded-lg text-xs font-medium flex items-center gap-1"
+                        <button
+                          onClick={() => openReplyModal(msg)}
+                          className="px-2.5 py-1 bg-slate-900 text-white rounded-lg text-xs font-medium flex items-center gap-1 hover:bg-slate-800 transition"
                         >
                           <FiSend className="w-3 h-3" />
                           <span>Reply</span>
-                        </a>
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -602,6 +681,88 @@ export const MessageList = () => {
           </>
         )}
       </div>
+
+      {/* Reply Email Composer Modal */}
+      {replyModalMsg && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FiMail className="w-5 h-5 text-red-500" />
+                <h3 className="font-bold text-sm">Send Official Email Reply</h3>
+              </div>
+              <button
+                onClick={() => setReplyModalMsg(null)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg"
+              >
+                <FiX className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSendReply} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Recipient</label>
+                <div className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-800">
+                  {replyModalMsg.name} &lt;{replyModalMsg.email}&gt;
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Email Subject</label>
+                <input
+                  type="text"
+                  required
+                  value={replySubject}
+                  onChange={(e) => setReplySubject(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Customer's Original Message
+                </label>
+                <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600 max-h-24 overflow-y-auto italic">
+                  "{replyModalMsg.message}"
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Your Reply *
+                </label>
+                <textarea
+                  required
+                  rows={6}
+                  value={replyBody}
+                  onChange={(e) => setReplyBody(e.target.value)}
+                  placeholder="Type your response here..."
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setReplyModalMsg(null)}
+                  disabled={isSendingReply}
+                  className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSendingReply}
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm"
+                >
+                  <FiSend className="w-3.5 h-3.5" />
+                  <span>{isSendingReply ? 'Sending Email...' : 'Send Email'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

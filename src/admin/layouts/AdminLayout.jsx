@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -18,8 +18,10 @@ import {
   FiChevronRight,
   FiExternalLink,
   FiSearch,
+  FiCheck,
 } from 'react-icons/fi';
 import { useAdminAuth } from '../hooks/useAdminAuth.js';
+import api from '../utils/api.js';
 
 export const AdminLayout = ({ children }) => {
   const location = useLocation();
@@ -29,12 +31,136 @@ export const AdminLayout = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [productsMenuOpen, setProductsMenuOpen] = useState(
     location.pathname.startsWith('/admin/products') || location.pathname.startsWith('/admin/categories')
   );
   const [ordersMenuOpen, setOrdersMenuOpen] = useState(
     location.pathname.startsWith('/admin/orders')
   );
+
+  // Live Notifications State
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const knownNotificationIds = useRef(new Set());
+  const initialLoadDone = useRef(false);
+
+  // Web Audio API Synthesized Double-Chime ("tik-tik")
+  const playChimeSound = () => {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      if (ctx.state === 'suspended') {
+        ctx.resume();
+      }
+      const now = ctx.currentTime;
+
+      // Tone 1 (880 Hz - High A)
+      const osc1 = ctx.createOscillator();
+      const gain1 = ctx.createGain();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(880, now);
+      gain1.gain.setValueAtTime(0.12, now);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc1.connect(gain1);
+      gain1.connect(ctx.destination);
+      osc1.start(now);
+      osc1.stop(now + 0.13);
+
+      // Tone 2 (1320 Hz - High E harmonic)
+      const osc2 = ctx.createOscillator();
+      const gain2 = ctx.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(1320, now + 0.14);
+      gain2.gain.setValueAtTime(0.14, now + 0.14);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      osc2.connect(gain2);
+      gain2.connect(ctx.destination);
+      osc2.start(now + 0.14);
+      osc2.stop(now + 0.33);
+    } catch (_) {}
+  };
+
+  const fetchActiveNotifications = async () => {
+    try {
+      const res = await api.get('/admin/notifications/all?filter=unread');
+      if (res.data?.success && Array.isArray(res.data.data)) {
+        const list = res.data.data.filter((n) => !n.is_read);
+        setNotifications(list);
+        setUnreadCount(res.data.counts?.unread ?? list.length);
+
+        // Detect newly arrived unread notifications
+        let hasNew = false;
+        for (const notif of list) {
+          if (!knownNotificationIds.current.has(notif.id)) {
+            knownNotificationIds.current.add(notif.id);
+            if (initialLoadDone.current) {
+              hasNew = true;
+            }
+          }
+        }
+
+        if (!initialLoadDone.current) {
+          initialLoadDone.current = true;
+        } else if (hasNew) {
+          playChimeSound();
+        }
+      }
+    } catch (_) {}
+  };
+
+  const getNotificationTargetLink = (notif) => {
+    if (notif?.link) return notif.link;
+    if (notif?.type === 'low_stock' || notif?.type === 'out_of_stock') return '/admin/products';
+    if (notif?.type === 'coupon_expiring' || notif?.type === 'coupon_expired') return '/admin/coupons';
+    if (notif?.type === 'contact_message') return '/admin/messages';
+    if (notif?.type === 'review_created') return '/admin/reviews';
+    if (notif?.type === 'user_registration') return notif.user_id ? `/admin/customers/${notif.user_id}` : '/admin/customers';
+    if (notif?.type === 'order_placement') return '/admin/orders';
+    return '/admin/notifications';
+  };
+
+  const handleNotificationClick = async (notif) => {
+    const targetLink = getNotificationTargetLink(notif);
+    if (!notif.is_read) {
+      setNotifications((prev) => prev.filter((n) => n.id !== notif.id));
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+      try {
+        await api.put(`/notifications/${notif.id}/toggle`, { is_read: true });
+        window.dispatchEvent(new CustomEvent('admin-notifications-updated'));
+      } catch (_) {}
+    }
+    setNotificationsOpen(false);
+    navigate(targetLink);
+  };
+
+  const handleToggleReadInHeader = async (e, id, isRead) => {
+    e.stopPropagation();
+    const targetRead = !isRead;
+    if (targetRead) {
+      setNotifications((prev) => prev.filter((n) => n.id !== id));
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+    }
+    try {
+      await api.put(`/notifications/${id}/toggle`, { is_read: targetRead });
+      window.dispatchEvent(new CustomEvent('admin-notifications-updated'));
+      fetchActiveNotifications();
+    } catch (_) {
+      fetchActiveNotifications();
+    }
+  };
+
+  useEffect(() => {
+    fetchActiveNotifications();
+    const handleSync = () => fetchActiveNotifications();
+    window.addEventListener('admin-notifications-updated', handleSync);
+    const interval = setInterval(fetchActiveNotifications, 8000);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('admin-notifications-updated', handleSync);
+    };
+  }, []);
 
   // Close mobile sidebar on route change
   useEffect(() => {
@@ -44,6 +170,12 @@ export const AdminLayout = ({ children }) => {
   }, [location.pathname]);
 
   const handleLogout = () => {
+    setProfileDropdownOpen(false);
+    setLogoutModalOpen(true);
+  };
+
+  const confirmLogout = () => {
+    setLogoutModalOpen(false);
     logout();
     toast.success('Successfully logged out from administrative console.');
     navigate('/admin/login');
@@ -425,31 +557,103 @@ export const AdminLayout = ({ children }) => {
               <button
                 type="button"
                 onClick={() => setNotificationsOpen(!notificationsOpen)}
-                className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg relative transition-colors"
+                className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg relative transition-colors cursor-pointer"
+                title="Admin alerts and notifications"
               >
                 <FiBell className="w-4 h-4" />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+                {unreadCount > 0 && (
+                  <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center animate-pulse">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
               </button>
 
               {notificationsOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-xl border border-slate-100 p-4 z-50 text-xs">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100 mb-2">
-                    <span className="font-semibold text-slate-900">Admin Notifications</span>
-                    <span className="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full font-medium">
-                      2 New
-                    </span>
+                <div className="absolute right-0 mt-2 w-88 bg-white rounded-xl shadow-2xl border border-slate-200 p-4 z-50 text-xs animate-in zoom-in-95 duration-150">
+                  <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-3">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-slate-900">Admin Alerts</span>
+                    </div>
+                    {unreadCount > 0 ? (
+                      <span className="text-[10px] bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded-full font-bold">
+                        {unreadCount} Unread
+                      </span>
+                    ) : (
+                      <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-bold">
+                        All Caught Up
+                      </span>
+                    )}
                   </div>
-                  <div className="space-y-2.5">
-                    <div className="p-2 rounded-lg bg-slate-50 hover:bg-blue-50/50 transition-colors cursor-pointer">
-                      <p className="font-semibold text-slate-800">New Order #SM-202611-8429</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">Imperial 72-Piece Set ordered by Tariq M.</p>
-                      <span className="text-[10px] text-slate-400 mt-1 block">5 minutes ago</span>
+
+                  {notifications.length === 0 ? (
+                    <div className="py-6 text-center text-slate-400 space-y-1">
+                      <FiBell className="w-6 h-6 mx-auto opacity-40" />
+                      <p className="font-medium text-xs text-slate-600">All caught up — no unread alerts</p>
+                      <p className="text-[11px] text-slate-400">
+                        New orders, signups, low stock, coupon alerts, messages, and reviews will appear here.
+                      </p>
                     </div>
-                    <div className="p-2 rounded-lg bg-slate-50 hover:bg-blue-50/50 transition-colors cursor-pointer">
-                      <p className="font-semibold text-slate-800">Low Stock Alert</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">Nordic Matte Glaze has only 4 units remaining.</p>
-                      <span className="text-[10px] text-slate-400 mt-1 block">1 hour ago</span>
+                  ) : (
+                    <div className="space-y-2 max-h-72 overflow-y-auto divide-y divide-slate-50 pr-1">
+                      {notifications.slice(0, 8).map((notif) => {
+                        const isRead = Boolean(notif.is_read);
+
+                        return (
+                          <div
+                            key={notif.id}
+                            onClick={() => handleNotificationClick(notif)}
+                            className={`p-2.5 rounded-lg transition-colors cursor-pointer hover:bg-slate-100/80 ${
+                              isRead ? 'bg-slate-50/60 opacity-85' : 'bg-blue-50/40 border border-blue-100'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="font-bold text-slate-900 leading-snug">
+                                {notif.title}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={(e) => handleToggleReadInHeader(e, notif.id, isRead)}
+                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded border transition shrink-0 cursor-pointer ${
+                                  isRead
+                                    ? 'text-slate-500 border-slate-200 hover:bg-slate-200'
+                                    : 'text-blue-700 bg-white border-blue-300 hover:bg-blue-50'
+                                }`}
+                                title={isRead ? 'Mark as Unread' : 'Mark as Read'}
+                              >
+                                {isRead ? 'Unread' : 'Mark Read'}
+                              </button>
+                            </div>
+
+                            <p className="text-[11px] text-slate-600 line-clamp-2 mt-1 leading-normal">
+                              {notif.message}
+                            </p>
+
+                            <div className="flex items-center justify-between text-[10px] text-slate-400 mt-2">
+                              <span>
+                                {notif.created_at
+                                  ? new Date(notif.created_at).toLocaleTimeString([], {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })
+                                  : 'Just now'}
+                              </span>
+                              <span className="text-blue-600 font-semibold">Open →</span>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
+                  )}
+
+                  <div className="pt-3 border-t border-slate-100 mt-3 text-center">
+                    <Link
+                      to="/admin/notifications"
+                      onClick={() => setNotificationsOpen(false)}
+                      className="text-xs font-bold text-blue-600 hover:text-blue-800 transition inline-flex items-center gap-1"
+                    >
+                      <span>Manage All Notifications</span>
+                      <FiChevronRight className="w-3.5 h-3.5" />
+                    </Link>
                   </div>
                 </div>
               )}
@@ -512,6 +716,41 @@ export const AdminLayout = ({ children }) => {
           {children ? children : <Outlet />}
         </main>
       </div>
+
+      {/* Sign Out Confirmation Modal */}
+      {logoutModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                <FiLogOut className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Sign Out</h3>
+                <p className="text-xs text-slate-600 mt-1">
+                  Are you sure you want to sign out of the SM Crockery Admin Panel?
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setLogoutModalOpen(false)}
+                className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmLogout}
+                className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-red-600 hover:bg-red-700 transition-colors"
+              >
+                Sign Out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   FiUsers,
@@ -20,6 +20,8 @@ import {
 import api from '../../utils/api.js';
 
 export const CustomerList = () => {
+  const [searchParams] = useSearchParams();
+  const highlightId = searchParams.get('highlight') || '';
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -47,7 +49,7 @@ export const CustomerList = () => {
     try {
       const params = new URLSearchParams();
       params.append('page', page.toString());
-      params.append('limit', limit.toString());
+      params.append('limit', (highlightId ? 100 : limit).toString());
       if (search.trim()) params.append('search', search.trim());
       if (roleFilter) params.append('role', roleFilter);
 
@@ -73,7 +75,15 @@ export const CustomerList = () => {
 
   useEffect(() => {
     fetchCustomers();
-  }, [page, roleFilter]);
+  }, [page, roleFilter, highlightId]);
+
+  useEffect(() => {
+    if (!highlightId || loading || customers.length === 0) return;
+    const el = document.querySelector(`[data-highlight-id="${highlightId}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [highlightId, loading, customers]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -266,9 +276,18 @@ export const CustomerList = () => {
                     const isAdmin = cust.role === 'admin';
                     const isDeletingThis = deletingId === cust.id;
                     const isUpdatingThisRole = updatingRoleId === cust.id;
+                    const isHighlighted = highlightId && String(cust.id) === String(highlightId);
 
                     return (
-                      <tr key={cust.id} className="hover:bg-slate-50/75 transition-colors">
+                      <tr
+                        key={cust.id}
+                        data-highlight-id={cust.id}
+                        className={`transition-colors ${
+                          isHighlighted
+                            ? 'bg-amber-50/80 ring-2 ring-inset ring-amber-400'
+                            : 'hover:bg-slate-50/75'
+                        }`}
+                      >
                         {/* Name & Avatar */}
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center gap-3">
@@ -378,8 +397,16 @@ export const CustomerList = () => {
 
             {/* Mobile Responsive Cards */}
             <div className="md:hidden divide-y divide-slate-100">
-              {customers.map((cust) => (
-                <div key={cust.id} className="p-4 space-y-3">
+              {customers.map((cust) => {
+                const isHighlighted = highlightId && String(cust.id) === String(highlightId);
+                return (
+                  <div
+                    key={cust.id}
+                    data-highlight-id={cust.id}
+                    className={`p-4 space-y-3 ${
+                      isHighlighted ? 'bg-amber-50/80 ring-2 ring-inset ring-amber-400' : ''
+                    }`}
+                  >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
                       <div className="w-8 h-8 rounded-full bg-slate-800 text-white flex items-center justify-center text-xs font-bold uppercase">
@@ -412,16 +439,17 @@ export const CustomerList = () => {
                     <span>Joined: {formatDate(cust.createdAt || cust.created_at)}</span>
                   </div>
 
-                  <div className="pt-2 flex justify-end gap-2">
-                    <Link
-                      to={`/admin/customers/${cust.id}`}
-                      className="px-3 py-1.5 bg-slate-900 text-white rounded-lg text-xs font-medium"
-                    >
-                      View Details
-                    </Link>
+                    <div className="pt-2 flex justify-end gap-2">
+                      <Link
+                        to={`/admin/customers/${cust.id}`}
+                        className="px-3 py-1.5 bg-slate-900 text-white rounded-lg text-xs font-medium"
+                      >
+                        View Details
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Pagination */}

@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   FiStar,
@@ -19,6 +19,11 @@ import {
 import api from '../../utils/api.js';
 
 export const ReviewList = () => {
+  const [searchParams] = useSearchParams();
+  const highlightId = searchParams.get('highlight');
+  const [highlightedRowId, setHighlightedRowId] = useState(null);
+  const handledHighlightRef = useRef(null);
+
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -44,7 +49,7 @@ export const ReviewList = () => {
     try {
       const params = new URLSearchParams();
       params.append('page', page.toString());
-      params.append('limit', limit.toString());
+      params.append('limit', (highlightId ? 100 : limit).toString());
 
       if (statusFilter === 'pending') {
         params.append('is_approved', 'false');
@@ -74,7 +79,24 @@ export const ReviewList = () => {
 
   useEffect(() => {
     fetchReviews();
-  }, [page, statusFilter]);
+  }, [page, statusFilter, highlightId]);
+
+  useEffect(() => {
+    if (!highlightId || reviews.length === 0) return;
+    if (handledHighlightRef.current === highlightId) return;
+    const match = reviews.find((r) => String(r.id) === String(highlightId));
+    if (match) {
+      handledHighlightRef.current = highlightId;
+      setHighlightedRowId(match.id);
+      setExpandedComments((prev) => ({ ...prev, [match.id]: true }));
+      setTimeout(() => {
+        const el = document.getElementById(`review-row-${match.id}`) || document.getElementById(`review-card-${match.id}`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+      const timer = setTimeout(() => setHighlightedRowId(null), 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [highlightId, reviews]);
 
   const handleApproveToggle = async (reviewId, currentApproval) => {
     const newApproval = !currentApproval;
@@ -303,8 +325,16 @@ export const ReviewList = () => {
                       rev.productImage ||
                       'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=200&q=80';
 
+                    const isHighlighted = String(highlightedRowId) === String(rev.id);
+
                     return (
-                      <tr key={rev.id} className="hover:bg-slate-50/75 transition-colors">
+                      <tr
+                        key={rev.id}
+                        id={`review-row-${rev.id}`}
+                        className={`hover:bg-slate-50/75 transition-all ${
+                          isHighlighted ? 'bg-amber-50/80 ring-2 ring-inset ring-amber-500' : ''
+                        }`}
+                      >
                         {/* Product Name with Thumbnail */}
                         <td className="px-6 py-4 max-w-xs">
                           <div className="flex items-center gap-3">
@@ -315,7 +345,7 @@ export const ReviewList = () => {
                             />
                             <div className="truncate">
                               <Link
-                                to={`/product/${rev.productId}`}
+                                to={`/product/${rev.productSlug || rev.productId}`}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="font-semibold text-slate-900 hover:text-blue-600 transition truncate block"
@@ -447,8 +477,16 @@ export const ReviewList = () => {
                 const isApproved = rev.isApproved || rev.is_approved;
                 const productTitle = rev.productName || `Product #${rev.productId}`;
 
+                const isHighlighted = String(highlightedRowId) === String(rev.id);
+
                 return (
-                  <div key={rev.id} className="p-4 space-y-3">
+                  <div
+                    key={rev.id}
+                    id={`review-card-${rev.id}`}
+                    className={`p-4 space-y-3 transition-all ${
+                      isHighlighted ? 'bg-amber-50/80 ring-2 ring-inset ring-amber-500' : ''
+                    }`}
+                  >
                     <div className="flex items-center justify-between">
                       <div className="font-semibold text-slate-900 text-sm truncate max-w-[200px]">
                         {productTitle}

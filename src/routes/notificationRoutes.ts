@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   getUserNotifications,
   markNotificationAsRead,
+  toggleNotificationReadAdmin,
   createBroadcastNotification,
   getAllNotificationsAdmin,
   deleteNotification,
@@ -31,6 +32,13 @@ router.get('/all', authMiddleware, adminMiddleware, getAllNotificationsAdmin);
  * @access  Private
  */
 router.put('/:id/read', authMiddleware, markNotificationAsRead);
+
+/**
+ * @route   PUT /api/notifications/:id/toggle
+ * @desc    Toggle notification read/unread status
+ * @access  Admin Only
+ */
+router.put('/:id/toggle', authMiddleware, adminMiddleware, toggleNotificationReadAdmin);
 
 /**
  * @route   POST /api/notifications/broadcast

@@ -7,6 +7,7 @@ import {
   FiPrinter,
   FiClock,
   FiCheckCircle,
+  FiCheck,
   FiTruck,
   FiPackage,
   FiXCircle,
@@ -19,8 +20,14 @@ import {
   FiTag,
   FiAlertCircle,
   FiExternalLink,
+  FiDownload,
+  FiShield,
+  FiTrash2,
+  FiX,
 } from 'react-icons/fi';
+import { FaWhatsapp } from 'react-icons/fa';
 import api from '../../utils/api.js';
+import { downloadOrderInvoicePdf } from '../../../utils/invoiceGenerator.ts';
 
 const STATUS_CONFIG = {
   pending: {
@@ -62,52 +69,61 @@ export const OrderDetails = () => {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [sendingEmail, setSendingEmail] = useState(false);
 
   // Form editable states
   const [currentStatus, setCurrentStatus] = useState('pending');
+  const [paymentStatus, setPaymentStatus] = useState('Pending');
   const [trackingId, setTrackingId] = useState('');
 
   const fetchOrder = async () => {
     setLoading(true);
     try {
-      // First try standard order endpoint
-      const res = await api.get(`/orders/${id}`);
-      if (res.data?.success && res.data.data) {
-        const orderData = res.data.data;
+      // 1. Try dedicated admin order endpoint first
+      let orderData = null;
+      try {
+        const adminRes = await api.get(`/admin/orders/${id}`);
+        if (adminRes.data?.success && adminRes.data.data) {
+          orderData = adminRes.data.data;
+        }
+      } catch (_) {}
+
+      // 2. Try standard customer orders endpoint if needed
+      if (!orderData) {
+        try {
+          const res = await api.get(`/orders/${id}`);
+          if (res.data?.success && res.data.data) {
+            orderData = res.data.data;
+          }
+        } catch (_) {}
+      }
+
+      // 3. Fallback: search in admin orders list
+      if (!orderData) {
+        try {
+          const searchRes = await api.get(`/admin/orders?search=${id}`);
+          if (searchRes.data?.success && Array.isArray(searchRes.data.data) && searchRes.data.data.length > 0) {
+            orderData = searchRes.data.data.find(
+              (o) => String(o.id) === String(id) || String(o.orderNumber) === String(id) || String(o.order_number) === String(id)
+            ) || searchRes.data.data[0];
+          }
+        } catch (_) {}
+      }
+
+      if (orderData) {
         setOrder(orderData);
-        setCurrentStatus(orderData.status || 'pending');
+        setCurrentStatus((orderData.status || 'pending').toLowerCase());
+        setPaymentStatus(orderData.payment_status || orderData.paymentStatus || 'Pending');
         setTrackingId(orderData.tracking_id || orderData.trackingId || '');
       } else {
-        // Fallback: search in admin orders list if needed
-        const adminRes = await api.get(`/admin/orders?search=${id}`);
-        if (adminRes.data?.success && adminRes.data.data?.length > 0) {
-          const match = adminRes.data.data.find(
-            (o) => String(o.id) === String(id) || String(o.orderNumber) === String(id)
-          ) || adminRes.data.data[0];
-          setOrder(match);
-          setCurrentStatus(match.status || 'pending');
-          setTrackingId(match.trackingId || '');
-        } else {
-          setOrder(null);
-        }
+        setOrder(null);
       }
     } catch (err) {
       console.error('Error fetching order details:', err);
-      // Attempt admin orders query
-      try {
-        const adminRes = await api.get(`/admin/orders?search=${id}`);
-        if (adminRes.data?.success && adminRes.data.data?.length > 0) {
-          const match = adminRes.data.data[0];
-          setOrder(match);
-          setCurrentStatus(match.status || 'pending');
-          setTrackingId(match.trackingId || '');
-        } else {
-          setOrder(null);
-        }
-      } catch (adminErr) {
-        toast.error('Order not found or deleted.');
-        setOrder(null);
-      }
+      toast.error('Unable to retrieve order details.');
+      setOrder(null);
     } finally {
       setLoading(false);
     }
@@ -129,14 +145,17 @@ export const OrderDetails = () => {
       const res = await api.put(`/admin/orders/${orderIdentifier}/status`, {
         status: currentStatus,
         tracking_id: trackingId.trim() || undefined,
+        payment_status: paymentStatus,
       });
 
       if (res.data?.success) {
-        toast.success(`Order status successfully updated to ${currentStatus}!`);
+        toast.success(`Order status & payment status successfully updated!`);
         // Refresh local order state
         setOrder((prev) => ({
           ...prev,
           status: currentStatus,
+          payment_status: paymentStatus,
+          paymentStatus: paymentStatus,
           trackingId: trackingId.trim(),
           tracking_id: trackingId.trim(),
         }));
@@ -151,12 +170,15 @@ export const OrderDetails = () => {
         const res2 = await api.put(`/orders/${orderIdentifier}/status`, {
           status: currentStatus,
           tracking_id: trackingId.trim() || undefined,
+          payment_status: paymentStatus,
         });
         if (res2.data?.success) {
           toast.success(`Order status updated to ${currentStatus}!`);
           setOrder((prev) => ({
             ...prev,
             status: currentStatus,
+            payment_status: paymentStatus,
+            paymentStatus: paymentStatus,
             trackingId: trackingId.trim(),
             tracking_id: trackingId.trim(),
           }));
@@ -171,8 +193,97 @@ export const OrderDetails = () => {
     }
   };
 
-  const handlePrint = () => {
-    window.print();
+  const handleWhatsApp = () => {
+    if (!order) return;
+    const rawPhone =
+      order.contactPhone ||
+      order.contact_phone ||
+      order.shippingAddress?.phone ||
+      order.shipping_address?.phone ||
+      order.customer?.phone ||
+      '';
+    let cleaned = rawPhone.replace(/\D/g, '');
+    if (cleaned.startsWith('03')) cleaned = '92' + cleaned.slice(1);
+    else if (cleaned.startsWith('3') && cleaned.length === 10) cleaned = '92' + cleaned;
+    else if (!cleaned.startsWith('92') && cleaned.length === 10) cleaned = '92' + cleaned;
+
+    if (!cleaned) {
+      toast.error('No contact phone available for customer.');
+      return;
+    }
+
+    const custName =
+      order.customer?.name ||
+      order.shippingAddress?.fullName ||
+      order.shippingAddress?.full_name ||
+      'Customer';
+    const orderNum = order.orderNumber || order.order_number || order.id || id;
+    const status = (order.status || currentStatus || 'pending').toLowerCase();
+
+    let msg = `Hello ${custName}, regarding your SM Crockery order #${orderNum}: `;
+    if (status === 'delivered') {
+      msg += `Your parcel has been successfully delivered! We hope you love your tableware. Please let us know if you need anything else.`;
+    } else if (status === 'shipped') {
+      msg += `Your parcel has been dispatched${trackingId ? ` (Tracking: ${trackingId})` : ''}. Delivery takes 2-4 working days via TCS.`;
+    } else if (status === 'processing') {
+      msg += `Your order is currently being packed with reinforced bubble wrap for safe delivery.`;
+    } else if (status === 'cancelled') {
+      msg += `Your order has been cancelled. Please contact us if you need any assistance.`;
+    } else {
+      msg += `Thank you for your order! We have received your booking and are preparing it for shipment.`;
+    }
+
+    window.open(`https://wa.me/${cleaned}?text=${encodeURIComponent(msg)}`, '_blank');
+  };
+
+  const handleEmail = async () => {
+    if (!order) return;
+    const email =
+      order.contactEmail ||
+      order.contact_email ||
+      order.shippingAddress?.email ||
+      order.shipping_address?.email ||
+      order.customer?.email ||
+      '';
+    if (!email || email === 'N/A') {
+      toast.error('No contact email available for customer.');
+      return;
+    }
+
+    const orderIdentifier = order.id || order.orderNumber || id;
+    setSendingEmail(true);
+    const toastId = toast.loading(`Sending email to ${email}...`);
+    try {
+      const res = await api.post(`/admin/orders/${orderIdentifier}/send-email`);
+      if (res.data?.success) {
+        toast.success(res.data.message || `Email dispatched to ${email}`, { id: toastId });
+      } else {
+        toast.error(res.data?.message || 'Failed to dispatch customer email.', { id: toastId });
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to send customer email.', { id: toastId });
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
+  const handleDeleteOrder = async () => {
+    if (!order) return;
+    const orderIdentifier = order.id || order.orderNumber || id;
+    setIsDeleting(true);
+    try {
+      const res = await api.delete(`/admin/orders/${orderIdentifier}`);
+      if (res.data?.success) {
+        toast.success(`Order #${order.orderNumber || order.order_number || order.id} permanently deleted.`);
+        navigate('/admin/orders');
+      } else {
+        toast.error(res.data?.message || 'Failed to delete order.');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not delete order.');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const formatPrice = (val) => {
@@ -243,6 +354,7 @@ export const OrderDetails = () => {
   }
 
   const orderNumber = order.orderNumber || order.order_number || order.id;
+  const invoiceId = order.invoice_id || order.invoiceId;
   const statusInfo = STATUS_CONFIG[order.status] || {
     label: order.status,
     bg: 'bg-slate-100 text-slate-700 border-slate-200',
@@ -252,21 +364,48 @@ export const OrderDetails = () => {
   const StatusIcon = statusInfo.icon;
 
   const shippingAddr = order.shippingAddress || order.shipping_address || {};
+  const billingAddr = order.billingAddress || order.billing_address || null;
   const customerName =
     order.customer?.name ||
     shippingAddr.full_name ||
     shippingAddr.fullName ||
     'Valued Customer';
   const customerEmail =
-    order.customer?.email || shippingAddr.email || 'customer@smcrockery.com';
+    order.contactEmail ||
+    order.contact_email ||
+    shippingAddr.email ||
+    order.customer?.email ||
+    'customer@smcrockery.com';
   const customerPhone =
     order.customer?.phone || shippingAddr.phone || 'N/A';
 
+  const shippingFullAddress = [
+    shippingAddr.houseApartment ? shippingAddr.houseApartment : null,
+    shippingAddr.streetAddress || shippingAddr.address || shippingAddr.street,
+    shippingAddr.landmark ? `(Near: ${shippingAddr.landmark})` : null,
+  ]
+    .filter(Boolean)
+    .join(', ') || shippingAddr.address || shippingAddr.street || 'Address on file';
+
+  const billingFullAddress = billingAddr
+    ? [
+        billingAddr.houseApartment ? billingAddr.houseApartment : null,
+        billingAddr.streetAddress || billingAddr.address || billingAddr.street,
+        billingAddr.landmark ? `(Near: ${billingAddr.landmark})` : null,
+      ]
+        .filter(Boolean)
+        .join(', ') || billingAddr.address || billingAddr.street || ''
+    : '';
+
+  const isBillingSameAsShipping =
+    !billingAddr ||
+    (!billingFullAddress && !billingAddr.city && !billingAddr.phone);
+
   const orderItems = order.items || [];
-  const subtotal = order.subtotal || order.total_amount || 0;
-  const discountAmount = order.discountAmount || order.discount_amount || 0;
-  const shippingFee = order.shippingFee || order.shipping_fee || 0;
-  const totalAmount = order.totalAmount || order.total_amount || 0;
+  const subtotal = Number(order.subtotal ?? order.total_amount ?? 0);
+  const discountAmount = Number(order.discountAmount ?? order.discount_amount ?? 0);
+  const shippingFee = Number(order.shippingFee ?? order.shipping_fee ?? order.shipping ?? 0);
+  const totalAmount = Number(order.totalAmount ?? order.total_amount ?? order.total ?? 0);
   const couponCode = order.couponCode || order.coupon_code;
 
   return (
@@ -297,6 +436,11 @@ export const OrderDetails = () => {
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
               Order #{orderNumber}
             </h1>
+            {invoiceId && (
+              <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                #{invoiceId}
+              </span>
+            )}
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${statusInfo.bg}`}
             >
@@ -307,14 +451,62 @@ export const OrderDetails = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           <button
-            onClick={handlePrint}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition shadow-sm"
+            onClick={() => downloadOrderInvoicePdf(order)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition shadow-sm cursor-pointer"
           >
-            <FiPrinter className="w-4 h-4 text-slate-500" />
-            <span>Print Invoice</span>
+            <FiDownload className="w-4 h-4" />
+            <span>Download PDF Invoice</span>
           </button>
+          <button
+            onClick={handleWhatsApp}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition shadow-sm cursor-pointer"
+          >
+            <FaWhatsapp className="w-4 h-4 text-emerald-600" />
+            <span>WhatsApp</span>
+          </button>
+          <button
+            type="button"
+            disabled={sendingEmail}
+            onClick={handleEmail}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition shadow-sm cursor-pointer disabled:opacity-50"
+          >
+            <FiMail className="w-4 h-4 text-blue-600" />
+            <span>{sendingEmail ? 'Sending...' : 'Email'}</span>
+          </button>
+
+          {confirmDelete ? (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-rose-50 border border-rose-200 rounded-lg">
+              <span className="text-xs font-semibold text-rose-700">Delete order?</span>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleDeleteOrder}
+                className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded transition cursor-pointer disabled:opacity-50"
+              >
+                {isDeleting ? 'Deleting...' : 'Confirm'}
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setConfirmDelete(false)}
+                className="p-1 text-slate-600 hover:bg-slate-200 rounded transition cursor-pointer"
+                title="Cancel"
+              >
+                <FiX className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition shadow-sm cursor-pointer"
+            >
+              <FiTrash2 className="w-4 h-4 text-rose-600" />
+              <span>Delete Order</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -352,6 +544,23 @@ export const OrderDetails = () => {
               </select>
             </div>
 
+            {/* Payment Status Dropdown */}
+            <div className="w-full sm:w-44">
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                Payment Status
+              </label>
+              <select
+                value={paymentStatus}
+                onChange={(e) => setPaymentStatus(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-800 bg-white cursor-pointer font-medium"
+              >
+                <option value="Pending">Pending</option>
+                <option value="Paid">Paid</option>
+                <option value="Failed">Failed</option>
+                <option value="Refunded">Refunded</option>
+              </select>
+            </div>
+
             {/* Tracking ID (Highlighted when status is shipped) */}
             <div className="w-full sm:w-56">
               <label className="block text-[11px] font-semibold text-slate-500 mb-1 flex items-center justify-between">
@@ -378,7 +587,7 @@ export const OrderDetails = () => {
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full sm:w-auto px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold transition shadow-sm flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full sm:w-auto px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold transition shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 <FiSave className="w-4 h-4" />
                 <span>{saving ? 'Saving...' : 'Update Status'}</span>
@@ -390,77 +599,167 @@ export const OrderDetails = () => {
 
       {/* Two-Column Details Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column (Customer & Shipping Address) */}
+        {/* Left Column (Customer & Shipping Address & Billing Address) */}
         <div className="lg:col-span-7 space-y-6">
-          {/* Customer & Recipient Card */}
+          {/* 1. Customer Account Profile Card */}
           <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
-            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3">
-              <FiUser className="w-4 h-4 text-slate-500" />
-              Customer Information
-            </h3>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                <FiUser className="w-4 h-4 text-slate-500" />
+                Customer Account Profile
+              </h3>
+              <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${order.user_id ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-700'}`}>
+                {order.user_id ? 'Registered Account' : 'Guest Checkout'}
+              </span>
+            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
               <div>
-                <span className="block text-xs font-medium text-slate-400">Full Name</span>
-                <span className="font-semibold text-slate-800">{customerName}</span>
+                <span className="block text-xs font-medium text-slate-400">Account Name</span>
+                <span className="font-semibold text-slate-800">
+                  {order.customer?.name || (order.user_id ? 'Registered User' : 'Guest Customer')}
+                </span>
               </div>
 
               <div>
-                <span className="block text-xs font-medium text-slate-400">Email Address</span>
-                <a
-                  href={`mailto:${customerEmail}`}
-                  className="font-medium text-blue-600 hover:underline flex items-center gap-1"
-                >
-                  <FiMail className="w-3.5 h-3.5" />
-                  {customerEmail}
-                </a>
+                <span className="block text-xs font-medium text-slate-400">Account Email</span>
+                <span className="font-medium text-slate-700 truncate block">
+                  {order.customer?.email || 'N/A (Guest)'}
+                </span>
               </div>
 
               <div>
-                <span className="block text-xs font-medium text-slate-400">Phone Number</span>
-                <a
-                  href={`tel:${customerPhone}`}
-                  className="font-medium text-slate-700 hover:text-slate-900 flex items-center gap-1"
-                >
-                  <FiPhone className="w-3.5 h-3.5" />
-                  {customerPhone}
-                </a>
-              </div>
-
-              <div>
-                <span className="block text-xs font-medium text-slate-400">Account Type</span>
-                <span className="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">
-                  {order.user_id ? 'Registered Customer' : 'Guest Checkout'}
+                <span className="block text-xs font-medium text-slate-400">Account Phone</span>
+                <span className="font-medium text-slate-700">
+                  {order.customer?.phone || 'N/A'}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Shipping Address Card */}
+          {/* 2. Step 1 Checkout Contact & Verification Details */}
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                <FiMail className="w-4 h-4 text-slate-500" />
+                Checkout Step 1 Contact Information
+              </h3>
+              {order.is_verified !== false && order.isVerified !== false ? (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <FiCheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>OTP Verified</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                  <FiAlertCircle className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Unverified</span>
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              <div>
+                <span className="block text-xs font-medium text-slate-400">Notification & Invoice Email</span>
+                <a
+                  href={`mailto:${order.contactEmail || order.contact_email || customerEmail}`}
+                  className="font-semibold text-blue-600 hover:underline flex items-center gap-1.5 mt-0.5"
+                >
+                  <FiMail className="w-3.5 h-3.5" />
+                  <span>{order.contactEmail || order.contact_email || customerEmail}</span>
+                </a>
+                <p className="text-[11px] text-slate-400 mt-1">Official invoices and order updates are sent here.</p>
+              </div>
+
+              <div>
+                <span className="block text-xs font-medium text-slate-400">Contact / WhatsApp Phone</span>
+                <a
+                  href={`tel:${order.contactPhone || order.contact_phone || customerPhone}`}
+                  className="font-semibold text-slate-800 hover:text-black flex items-center gap-1.5 mt-0.5"
+                >
+                  <FiPhone className="w-3.5 h-3.5" />
+                  <span>{order.contactPhone || order.contact_phone || 'Not provided'}</span>
+                </a>
+                <p className="text-[11px] text-slate-400 mt-1">Direct courier dispatch and delivery helpline.</p>
+              </div>
+            </div>
+          </div>
+
+          {/* 3. Shipping Address Card */}
           <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
             <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3">
               <FiMapPin className="w-4 h-4 text-slate-500" />
               Delivery Destination & Shipping Address
             </h3>
 
-            <div className="text-sm text-slate-700 space-y-1">
-              <div className="font-semibold text-slate-900">{customerName}</div>
-              <div>{shippingAddr.address || shippingAddr.street || 'Address on file'}</div>
-              <div>
-                {[shippingAddr.city, shippingAddr.postal_code || shippingAddr.postalCode, shippingAddr.country || 'Pakistan']
+            <div className="text-sm text-slate-700 space-y-1.5">
+              <div className="font-bold text-slate-900 text-base">
+                {shippingAddr.fullName || shippingAddr.full_name || customerName}
+              </div>
+              <div className="font-medium text-slate-800">{shippingAddr.address || shippingFullAddress}</div>
+              <div className="text-slate-600">
+                {[shippingAddr.city, shippingAddr.postal_code || shippingAddr.postalCode, shippingAddr.province, shippingAddr.country || 'Pakistan']
                   .filter(Boolean)
                   .join(', ')}
               </div>
-              {shippingAddr.phone && (
-                <div className="text-xs text-slate-500 pt-1">
-                  Contact at delivery: {shippingAddr.phone}
-                </div>
-              )}
+              <div className="text-xs text-slate-500 pt-1 font-medium flex items-center gap-1.5">
+                <FiPhone className="w-3.5 h-3.5 text-slate-400" />
+                <span>
+                  Step 2 Delivery Phone:{' '}
+                  {shippingAddr.phone || order.step2_phone || order.contactPhone || order.contact_phone || customerPhone}
+                </span>
+              </div>
             </div>
 
             {shippingAddr.special_instructions && (
               <div className="mt-3 p-3 bg-amber-50/60 border border-amber-200/60 rounded-lg text-xs text-amber-800">
                 <strong>Delivery Note:</strong> {shippingAddr.special_instructions}
+              </div>
+            )}
+          </div>
+
+          {/* 4. Billing Address Card */}
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                <FiTag className="w-4 h-4 text-slate-500" />
+                Billing Address
+              </h3>
+              {isBillingSameAsShipping && (
+                <span className="text-xs text-slate-500 font-medium">Same as Shipping</span>
+              )}
+            </div>
+
+            {!isBillingSameAsShipping ? (
+              <div className="text-sm text-slate-700 space-y-1.5">
+                <div className="font-bold text-slate-900 text-base">
+                  {billingAddr.fullName || billingAddr.full_name || customerName}
+                </div>
+                <div className="font-medium text-slate-800">{billingAddr.address || billingFullAddress}</div>
+                <div className="text-slate-600">
+                  {[billingAddr.city, billingAddr.postal_code || billingAddr.postalCode, billingAddr.province, billingAddr.country || 'Pakistan']
+                    .filter(Boolean)
+                    .join(', ')}
+                </div>
+                <div className="text-xs text-slate-500 pt-1 font-medium flex items-center gap-1.5">
+                  <FiPhone className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Billing Phone: {billingAddr.phone || shippingAddr.phone || customerPhone}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="text-sm text-slate-700 space-y-1.5">
+                <div className="font-bold text-slate-900 text-base">
+                  {shippingAddr.fullName || shippingAddr.full_name || customerName}
+                </div>
+                <div className="font-medium text-slate-800">{shippingAddr.address || shippingFullAddress}</div>
+                <div className="text-slate-600">
+                  {[shippingAddr.city, shippingAddr.postal_code || shippingAddr.postalCode, shippingAddr.province, shippingAddr.country || 'Pakistan']
+                    .filter(Boolean)
+                    .join(', ')}
+                </div>
+                <div className="text-xs text-slate-500 pt-1 font-medium flex items-center gap-1.5">
+                  <FiPhone className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Contact Phone: {shippingAddr.phone || order.step2_phone || customerPhone}</span>
+                </div>
               </div>
             )}
           </div>
@@ -491,7 +790,7 @@ export const OrderDetails = () => {
               )}
 
               <div className="flex justify-between text-slate-600">
-                <span>Standard Delivery Fee</span>
+                <span>Delivery Charges</span>
                 <span className="font-medium text-slate-800">
                   {shippingFee > 0 ? formatPrice(shippingFee) : 'FREE'}
                 </span>
@@ -514,17 +813,35 @@ export const OrderDetails = () => {
             {/* Payment Status Badge */}
             <div className="text-xs flex items-center justify-between">
               <span className="text-slate-500">Payment Status:</span>
-              <span
-                className={`font-semibold px-2.5 py-1 rounded-md ${
-                  order.paymentStatus === 'paid' || order.payment_status === 'paid'
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : 'bg-amber-50 text-amber-700 border border-amber-200'
-                }`}
-              >
-                {order.paymentStatus === 'paid' || order.payment_status === 'paid'
-                  ? 'Paid in Full'
-                  : 'Pending Settlement / COD'}
-              </span>
+              {(() => {
+                const rawPay = (order.paymentStatus || order.payment_status || 'Pending').toLowerCase();
+                if (rawPay === 'paid') {
+                  return (
+                    <span className="font-semibold px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      Paid
+                    </span>
+                  );
+                }
+                if (rawPay === 'failed') {
+                  return (
+                    <span className="font-semibold px-2.5 py-1 rounded-md bg-rose-50 text-rose-700 border border-rose-200">
+                      Failed
+                    </span>
+                  );
+                }
+                if (rawPay === 'refunded') {
+                  return (
+                    <span className="font-semibold px-2.5 py-1 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
+                      Refunded
+                    </span>
+                  );
+                }
+                return (
+                  <span className="font-semibold px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-200">
+                    Pending
+                  </span>
+                );
+              })()}
             </div>
           </div>
         </div>

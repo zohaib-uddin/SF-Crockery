@@ -1,11 +1,10 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Filter, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { CategoryGrid } from '../components/CategoryGrid.jsx';
 import { FilterSidebar } from '../components/FilterSidebar.jsx';
 import { SortDropdown } from '../components/SortDropdown.jsx';
 import { ProductGrid } from '../components/ProductGrid.jsx';
-import { PRODUCTS } from '../data/dummyData.ts';
 import { useStore } from '../store/useStore.ts';
 
 export const HomePage = () => {
@@ -49,43 +48,49 @@ export const HomePage = () => {
 
       // 3. Brand filter
       if (selectedBrand && selectedBrand !== 'all') {
-        if (item.brand !== selectedBrand) return false;
+        const itemBrand = (item.brand || 'SM Crockery').toLowerCase();
+        if (itemBrand !== selectedBrand.toLowerCase()) return false;
       }
 
-      // 4. Price range filter
-      const price = item.discountedPrice;
-      if (price < priceRange[0] || price > priceRange[1]) {
-        return false;
+      // 4. Price range filter (only apply if set)
+      if (priceRange[0] > 0 || priceRange[1] > 0) {
+        const price = Number(item.discountedPrice || item.price || 0);
+        const min = priceRange[0] || 0;
+        const max = priceRange[1] > 0 ? priceRange[1] : Infinity;
+        if (price < min || price > max) {
+          return false;
+        }
       }
 
       return true;
     }).sort((a, b) => {
       switch (sortOption) {
         case 'newest':
-          return b.id.localeCompare(a.id);
+          return String(b.id).localeCompare(String(a.id));
         case 'price-low':
-          return a.discountedPrice - b.discountedPrice;
+          return (a.discountedPrice || a.price) - (b.discountedPrice || b.price);
         case 'price-high':
-          return b.discountedPrice - a.discountedPrice;
+          return (b.discountedPrice || b.price) - (a.discountedPrice || a.price);
         case 'discount-high':
           return (b.discountPercent || b.discountPercentage || 0) - (a.discountPercent || a.discountPercentage || 0);
         case 'alpha-asc':
-          return (a.title || a.name).localeCompare(b.title || b.name);
+          return (a.title || a.name || '').localeCompare(b.title || b.name || '');
         case 'featured':
         default:
           return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
       }
     });
-  }, [searchQuery, selectedCategory, selectedBrand, priceRange, sortOption]);
+  }, [products, searchQuery, selectedCategory, selectedBrand, priceRange, sortOption]);
 
+  const isPriceFiltered = priceRange[0] > 0 || priceRange[1] > 0;
   const activeFiltersCount =
     (selectedCategory !== 'all' ? 1 : 0) +
-    (selectedBrand !== 'all' && selectedBrand !== 'SM Crockery' ? 1 : 0) +
-    (priceRange[0] > 1200 || priceRange[1] < 2000 ? 1 : 0) +
+    (selectedBrand !== 'all' ? 1 : 0) +
+    (isPriceFiltered ? 1 : 0) +
     (searchQuery ? 1 : 0);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+    <div className="w-full px-3 sm:px-5 py-4">
       {/* 1. Breadcrumb navigation */}
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-3">
         <Link to="/" className="hover:text-black transition-colors">HOME</Link>
@@ -164,7 +169,7 @@ export const HomePage = () => {
       </div>
 
       {/* 4. Core Page Layout: Desktop 2-column (Sidebar Left, Grid Right) / Mobile 1-column stacked */}
-      <div className="flex flex-col lg:flex-row gap-8 items-start">
+      <div className="flex flex-col lg:flex-row gap-2.5 lg:gap-3 items-start">
         {/* Left Sticky Sidebar / Mobile Slide-Out Drawer */}
         <FilterSidebar
           isOpen={mobileFilterOpen}
@@ -190,7 +195,7 @@ export const HomePage = () => {
                 </span>
               )}
 
-              {selectedBrand !== 'all' && selectedBrand !== 'SM Crockery' && (
+              {selectedBrand !== 'all' && (
                 <span className="inline-flex items-center gap-1.5 bg-white border border-gray-200 text-gray-800 px-2.5 py-1 rounded-md text-xs font-medium shadow-2xs">
                   Brand: <strong>{selectedBrand}</strong>
                   <button
@@ -202,11 +207,11 @@ export const HomePage = () => {
                 </span>
               )}
 
-              {(priceRange[0] > 1200 || priceRange[1] < 2000) && (
+              {isPriceFiltered && (
                 <span className="inline-flex items-center gap-1.5 bg-white border border-gray-200 text-gray-800 px-2.5 py-1 rounded-md text-xs font-medium shadow-2xs">
-                  Price: <strong>Rs. {priceRange[0]} - Rs. {priceRange[1]}</strong>
+                  Price: <strong>Rs. {priceRange[0]} - {priceRange[1] > 0 ? `Rs. ${priceRange[1]}` : 'Any'}</strong>
                   <button
-                    onClick={() => useStore.getState().setPriceRange([1200, 2000])}
+                    onClick={() => useStore.getState().setPriceRange([0, 0])}
                     className="hover:text-red-500 text-gray-400 font-bold ml-0.5 cursor-pointer"
                   >
                     ×

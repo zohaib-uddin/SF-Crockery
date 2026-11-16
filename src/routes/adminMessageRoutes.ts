@@ -3,6 +3,7 @@ import {
   getAdminMessages,
   updateAdminMessage,
   deleteAdminMessage,
+  replyAdminMessage,
 } from '../controllers/adminMessageController.ts';
 import { authMiddleware } from '../middleware/authMiddleware.ts';
 import { adminMiddleware } from '../middleware/adminMiddleware.ts';
@@ -27,6 +28,13 @@ router.get('/', getAdminMessages);
 router.put('/:id', updateAdminMessage);
 
 /**
+ * @route   POST /api/admin/messages/:id/reply
+ * @desc    Reply to customer inquiry via email and mark message as replied
+ * @access  Admin Only
+ */
+router.post('/:id/reply', replyAdminMessage);
+
+/**
  * @route   DELETE /api/admin/messages/:id
  * @desc    Delete a contact form message
  * @access  Admin Only
@@ -34,3 +42,4 @@ router.put('/:id', updateAdminMessage);
 router.delete('/:id', deleteAdminMessage);
 
 export default router;
+

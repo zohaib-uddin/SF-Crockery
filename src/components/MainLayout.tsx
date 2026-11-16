@@ -4,7 +4,6 @@ import { Navbar } from './Navbar.tsx';
 import { Footer } from './Footer.tsx';
 import { CartSidebar } from './CartSidebar.jsx';
 import { QuickViewModal } from './QuickViewModal.tsx';
-import { FloatingWhatsApp } from './FloatingWhatsApp.tsx';
 import { ToastContainer } from './ToastContainer.jsx';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
 
@@ -34,7 +33,6 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       {/* Global Slide-In Cart & Overlay Modals */}
       <CartSidebar />
       <QuickViewModal />
-      <FloatingWhatsApp />
       <ToastContainer />
     </div>
   );

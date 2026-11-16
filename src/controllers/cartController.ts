@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { pool } from '../config/db.ts';
 import { AuthenticatedRequest } from '../types/auth.ts';
 import { AddToCartDTO, UpdateCartDTO, CartItem, CartData } from '../types/store.ts';
+import { FREE_DELIVERY_THRESHOLD, STANDARD_DELIVERY_FEE } from '../utils/formatters.ts';
 
 // In-memory fallback cart store for offline development mode
 export const fallbackCarts = new Map<string, CartItem[]>();
@@ -65,8 +66,8 @@ export const getCart = async (req: AuthenticatedRequest, res: Response): Promise
 
       const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
       const subtotal = items.reduce((sum, item) => sum + item.subtotal, 0);
-      // Free delivery on orders over PKR 5,000, otherwise flat PKR 250 fee
-      const shippingFee = subtotal >= 5000 || items.length === 0 ? 0 : 250;
+      // Free delivery on orders over PKR 5,000, otherwise flat PKR 500 fee
+      const shippingFee = subtotal >= FREE_DELIVERY_THRESHOLD || items.length === 0 ? 0 : STANDARD_DELIVERY_FEE;
       const total = subtotal + shippingFee;
 
       const cartData: CartData = {
@@ -88,7 +89,7 @@ export const getCart = async (req: AuthenticatedRequest, res: Response): Promise
 
       const totalItems = activeItems.reduce((sum, i) => sum + i.quantity, 0);
       const subtotal = activeItems.reduce((sum, i) => sum + i.subtotal, 0);
-      const shippingFee = subtotal >= 5000 || activeItems.length === 0 ? 0 : 250;
+      const shippingFee = subtotal >= FREE_DELIVERY_THRESHOLD || activeItems.length === 0 ? 0 : STANDARD_DELIVERY_FEE;
       const total = subtotal + shippingFee;
 
       res.status(200).json({

@@ -23,17 +23,16 @@ api.interceptors.request.use(
   }
 );
 
-// Response Interceptor: Handle 401 Unauthorized & 403 Forbidden
+// Response Interceptor: Handle errors gracefully without abrupt forced logout
 api.interceptors.response.use(
   (response) => {
     return response;
   },
   (error) => {
     if (error.response) {
-      const { status } = error.response;
-
-      // Handle unauthenticated or forbidden admin session
-      if (status === 401 || status === 403) {
+      const { status, data } = error.response;
+      // Only redirect if explicitly instructed with hard invalidation, preserving session during operations
+      if (status === 401 && data?.code === 'TOKEN_REVOKED') {
         const isAuthRoute = window.location.pathname.includes('/admin/login');
         if (!isAuthRoute && window.location.pathname.startsWith('/admin')) {
           localStorage.removeItem('admin_token');

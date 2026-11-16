@@ -60,6 +60,7 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS is_bestseller BOOLEAN DEFAULT fals
 ALTER TABLE products ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT false;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS rating DECIMAL(2, 1) DEFAULT 0.0;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS reviews_count INTEGER DEFAULT 0;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS sold_count INTEGER DEFAULT 0;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT true;
 
 -- 5. Create Users Table
@@ -178,15 +179,25 @@ CREATE TABLE IF NOT EXISTS messages (
 -- 12. Create Notifications Table
 CREATE TABLE IF NOT EXISTS public.notifications (
   id SERIAL PRIMARY KEY,
-  user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
+  user_id TEXT,
   type VARCHAR(50) NOT NULL DEFAULT 'broadcast',
   title VARCHAR(255) NOT NULL,
   message TEXT NOT NULL,
   is_read BOOLEAN DEFAULT false,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+  read_at TIMESTAMP WITH TIME ZONE,
+  link VARCHAR(255),
+  metadata JSONB,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 -- Exact ALTER TABLE for notifications
-ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE;
+ALTER TABLE public.notifications DROP CONSTRAINT IF EXISTS notifications_user_id_fkey;
+ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS user_id TEXT;
+ALTER TABLE public.notifications ALTER COLUMN user_id TYPE TEXT USING user_id::text;
+ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS link VARCHAR(255);
+ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS metadata JSONB;
+ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS read_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
 
 -- 13. Create Reviews Table
 CREATE TABLE IF NOT EXISTS public.reviews (
@@ -217,3 +228,18 @@ CREATE INDEX IF NOT EXISTS idx_wishlist_user ON wishlist(user_id);
 CREATE INDEX IF NOT EXISTS idx_addresses_user ON addresses(user_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_product_approved ON reviews(product_id, is_approved);
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
+
+-- Migrations for Step 1 Contact, Verification, and Billing Address on Orders
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS contact_email VARCHAR(255);
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS contact_phone VARCHAR(50);
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS billing_address JSONB;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT true;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS tracking_id VARCHAR(100);
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS stock_deducted BOOLEAN DEFAULT false;
+
+-- Extended address fields for addresses table
+ALTER TABLE public.addresses ADD COLUMN IF NOT EXISTS street_address TEXT;
+ALTER TABLE public.addresses ADD COLUMN IF NOT EXISTS house_apartment TEXT;
+ALTER TABLE public.addresses ADD COLUMN IF NOT EXISTS landmark TEXT;
+ALTER TABLE public.addresses ADD COLUMN IF NOT EXISTS province VARCHAR(100);
+ALTER TABLE public.addresses ADD COLUMN IF NOT EXISTS is_default BOOLEAN DEFAULT false;

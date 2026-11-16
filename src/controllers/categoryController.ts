@@ -78,9 +78,29 @@ let fallbackCategories: Category[] = [
     products_count: 2,
     created_at: new Date().toISOString(),
   },
+  {
+    id: 7,
+    name: 'Food Storage',
+    slug: 'food-storage',
+    description: 'Airtight borosilicate glass containers, stainless lunchboxes and jars.',
+    image_url: 'https://images.unsplash.com/photo-1584346133934-a3afd2a33c4c?auto=format&fit=crop&w=800&q=80',
+    display_order: 7,
+    products_count: 2,
+    created_at: new Date().toISOString(),
+  },
+  {
+    id: 8,
+    name: 'Kitchen Storage & Org',
+    slug: 'kitchen-storage-org',
+    description: 'Multi-tier dish drying racks, rotating spice carousels and organizers.',
+    image_url: 'https://images.unsplash.com/photo-1584990347449-39906666e1d2?auto=format&fit=crop&w=800&q=80',
+    display_order: 8,
+    products_count: 2,
+    created_at: new Date().toISOString(),
+  },
 ];
 
-let nextCategoryId = 7;
+let nextCategoryId = 9;
 
 /**
  * Check if the database connection string is a placeholder
@@ -101,37 +121,41 @@ export const getCategories = async (req: Request, res: Response): Promise<void> 
     const includeAll = req.query.includeAll === 'true';
 
     if (!isDbPlaceholder()) {
-      let query: string;
+      // Ensure display_order column exists in PostgreSQL
+      await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS display_order INTEGER DEFAULT 0;').catch(() => {});
+      await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS image_url TEXT;').catch(() => {});
 
-      if (includeAll) {
-        query = `
+      let query = `
+        SELECT c.id, c.name, c.slug, c.description, c.image_url,
+               COALESCE(c.display_order, 0) AS display_order, c.created_at,
+               COUNT(p.id)::int AS products_count
+        FROM categories c
+        LEFT JOIN products p ON p.category_id = c.id
+        GROUP BY c.id, c.name, c.slug, c.description, c.image_url, c.display_order, c.created_at
+        ORDER BY COALESCE(c.display_order, 0) ASC, c.id ASC
+      `;
+
+      let result;
+      try {
+        result = await pool.query(query);
+      } catch (dbErr: any) {
+        console.warn('Retrying category query with safe fallback schema:', dbErr.message);
+        result = await pool.query(`
           SELECT c.id, c.name, c.slug, c.description, c.image_url,
-                 COALESCE(c.display_order, 0) AS display_order, c.created_at,
+                 0 AS display_order, c.created_at,
                  COUNT(p.id)::int AS products_count
           FROM categories c
-          LEFT JOIN products p ON p.category_id = c.id AND p.is_active = true
-          GROUP BY c.id, c.name, c.slug, c.description, c.image_url, c.display_order, c.created_at
-          ORDER BY COALESCE(c.display_order, 0) ASC, c.id ASC
-        `;
-      } else {
-        query = `
-          SELECT c.id, c.name, c.slug, c.description, c.image_url,
-                 COALESCE(c.display_order, 0) AS display_order, c.created_at,
-                 COUNT(p.id)::int AS products_count
-          FROM categories c
-          INNER JOIN products p ON p.category_id = c.id AND p.is_active = true
-          GROUP BY c.id, c.name, c.slug, c.description, c.image_url, c.display_order, c.created_at
-          HAVING COUNT(p.id) > 0
-          ORDER BY COALESCE(c.display_order, 0) ASC, c.id ASC
-        `;
+          LEFT JOIN products p ON p.category_id = c.id
+          GROUP BY c.id, c.name, c.slug, c.description, c.image_url, c.created_at
+          ORDER BY c.id ASC
+        `);
       }
-
-      const result = await pool.query(query);
 
       res.status(200).json({
         success: true,
         data: result.rows,
       });
+      return;
     } else {
       // In-memory fallback
       let data = [...fallbackCategories];

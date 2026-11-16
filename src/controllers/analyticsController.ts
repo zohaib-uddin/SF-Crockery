@@ -7,6 +7,8 @@ import {
   TopSellingProduct,
   RecentOrderOverview,
 } from '../types/interactions.ts';
+import { fallbackOrders } from './orderController.ts';
+import { fallbackProfiles } from './authController.ts';
 
 const isDbPlaceholder = (): boolean => {
   const url = process.env.DATABASE_URL;
@@ -36,7 +38,18 @@ export const getAnalyticsOverview = async (
         SELECT
           (SELECT COALESCE(SUM(total_amount), 0)::float FROM orders WHERE status = 'delivered') AS total_revenue,
           (SELECT COUNT(*)::int FROM orders) AS total_orders,
-          (SELECT COUNT(*)::int FROM public.profiles WHERE role = 'customer') AS total_customers,
+          (
+            SELECT COUNT(DISTINCT u.id)::int
+            FROM users u
+            WHERE COALESCE(LOWER(u.role), 'customer') != 'admin'
+              AND EXISTS (
+                SELECT 1
+                FROM orders o
+                WHERE o.user_id = u.id::text
+                   OR LOWER(COALESCE(o.user_id, '')) = LOWER(u.email)
+                   OR LOWER(COALESCE(o.contact_email, o.shipping_address->>'email', '')) = LOWER(u.email)
+              )
+          ) AS total_customers,
           (SELECT COUNT(*)::int FROM orders WHERE status IN ('pending', 'processing')) AS pending_orders
       `;
 
@@ -55,12 +68,42 @@ export const getAnalyticsOverview = async (
         data: overview,
       });
     } else {
-      // In-memory fallback
+      // In-memory fallback computed strictly from non-admin customers who placed at least 1 order
+      const rev = fallbackOrders.reduce((sum, o) => {
+        const isCompleted = (o.status || '').toLowerCase() === 'delivered';
+        return isCompleted ? sum + Number(o.total_amount || 0) : sum;
+      }, 0);
+
+      let activeCustomersCount = 0;
+      for (const profile of fallbackProfiles.values()) {
+        if ((profile.role || 'customer').toLowerCase() === 'admin') continue;
+        const pId = String(profile.id || '');
+        const pEmail = String(profile.email || '').toLowerCase();
+        const hasOrder = fallbackOrders.some((o) => {
+          const sEmail =
+            typeof o.shipping_address === 'object' && o.shipping_address?.email
+              ? String(o.shipping_address.email).toLowerCase()
+              : '';
+          const cEmail = (o as any).contact_email ? String((o as any).contact_email).toLowerCase() : '';
+          return (
+            String(o.user_id || '') === pId ||
+            String(o.user_id || '').toLowerCase() === pEmail ||
+            sEmail === pEmail ||
+            cEmail === pEmail
+          );
+        });
+        if (hasOrder) activeCustomersCount += 1;
+      }
+
+      const pending = fallbackOrders.filter(
+        (o) => (o.status || '').toLowerCase() === 'pending' || (o.status || '').toLowerCase() === 'processing'
+      ).length;
+
       const overview: AnalyticsOverview = {
-        totalRevenue: 248500,
-        totalOrders: 18,
-        totalCustomers: 42,
-        pendingOrders: 4,
+        totalRevenue: rev,
+        totalOrders: fallbackOrders.length,
+        totalCustomers: activeCustomersCount,
+        pendingOrders: pending,
       };
 
       res.status(200).json({
@@ -164,37 +207,35 @@ export const getTopSellingProducts = async (
         data: result.rows,
       });
     } else {
-      // In-memory fallback
-      const topProducts: TopSellingProduct[] = [
-        {
-          product_id: 1,
-          name: 'Imperial 72-Piece Bone China Dinner Set',
-          image: 'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=800&q=80',
-          total_sold: 28,
-          total_revenue: 1358000,
-        },
-        {
-          product_id: 4,
-          name: 'Granite Tri-Ply Die-Cast Cookware Set (10 Pcs)',
-          image: 'https://images.unsplash.com/photo-1584990347449-39906666e1d2?auto=format&fit=crop&w=800&q=80',
-          total_sold: 22,
-          total_revenue: 627000,
-        },
-        {
-          product_id: 2,
-          name: 'Nordic Matte Glaze 32-Piece Ceramic Set',
-          image: 'https://images.unsplash.com/photo-1590736969955-71cc94801759?auto=format&fit=crop&w=800&q=80',
-          total_sold: 19,
-          total_revenue: 376200,
-        },
-        {
-          product_id: 3,
-          name: 'Borosilicate Glass Pitcher with 6 Ribbed Glasses',
-          image: 'https://images.unsplash.com/photo-1577937927133-66ef06acdf18?auto=format&fit=crop&w=800&q=80',
-          total_sold: 35,
-          total_revenue: 173250,
-        },
-      ];
+      // In-memory fallback: dynamically aggregated from fallbackOrders
+      const itemCounts: Record<number, { name: string; image: string; total_sold: number; total_revenue: number }> = {};
+      fallbackOrders.forEach((ord) => {
+        (ord.items || []).forEach((item) => {
+          if (!item.product_id) return;
+          const pid = Number(item.product_id);
+          if (!itemCounts[pid]) {
+            itemCounts[pid] = {
+              name: item.product_name || `Product #${pid}`,
+              image: item.product_image || '',
+              total_sold: 0,
+              total_revenue: 0,
+            };
+          }
+          itemCounts[pid].total_sold += Number(item.quantity || 1);
+          itemCounts[pid].total_revenue += Number(item.price || 0) * Number(item.quantity || 1);
+        });
+      });
+
+      const topProducts: TopSellingProduct[] = Object.entries(itemCounts)
+        .map(([id, data]) => ({
+          product_id: Number(id),
+          name: data.name,
+          image: data.image,
+          total_sold: data.total_sold,
+          total_revenue: data.total_revenue,
+        }))
+        .sort((a, b) => b.total_sold - a.total_sold)
+        .slice(0, 5);
 
       res.status(200).json({
         success: true,
@@ -245,33 +286,28 @@ export const getRecentOrders = async (
         data: result.rows,
       });
     } else {
-      // In-memory fallback
-      const recentOrders: RecentOrderOverview[] = [
-        {
-          id: 1,
-          order_number: 'SM-1793906230051-3325',
-          user_id: 'user-checkout-99',
-          customer_name: 'Zohaib Uddin',
-          customer_email: 'zohaib@smcrockery.pk',
-          status: 'shipped',
-          total_amount: 43650,
-          payment_method: 'Cash on Delivery',
-          payment_status: 'Pending',
-          created_at: new Date().toISOString(),
-        },
-        {
-          id: 2,
-          order_number: 'SM-1793899200000',
-          user_id: 'user-sample-12',
-          customer_name: 'Amina Tariq',
-          customer_email: 'amina.tariq@gmail.com',
-          status: 'delivered',
-          total_amount: 28500,
-          payment_method: 'Cash on Delivery',
-          payment_status: 'Paid',
-          created_at: new Date(Date.now() - 86400000).toISOString(),
-        },
-      ];
+      // In-memory fallback: dynamically map from fallbackOrders
+      const profilesList = Array.from(fallbackProfiles.values()) as any[];
+      const recentOrders: RecentOrderOverview[] = [...fallbackOrders]
+        .sort((a, b) => new Date(b.created_at || '').getTime() - new Date(a.created_at || '').getTime())
+        .slice(0, 10)
+        .map((o) => {
+          const user = profilesList.find((p) => p.id === o.user_id || p.email === o.user_id);
+          const customerName = user?.full_name || o.shipping_address?.full_name || 'Customer';
+          const customerEmail = user?.email || (o.shipping_address as any)?.email || 'N/A';
+          return {
+            id: o.id,
+            order_number: o.order_number,
+            user_id: String(o.user_id),
+            customer_name: customerName,
+            customer_email: customerEmail,
+            status: o.status,
+            total_amount: Number(o.total_amount || 0),
+            payment_method: o.payment_method || 'Cash on Delivery',
+            payment_status: o.payment_status || 'Pending',
+            created_at: o.created_at || new Date().toISOString(),
+          };
+        });
 
       res.status(200).json({
         success: true,

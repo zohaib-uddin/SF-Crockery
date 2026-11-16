@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   FiBox,
@@ -16,11 +16,16 @@ import {
   FiCheckCircle,
   FiXCircle,
   FiX,
+  FiRotateCcw,
 } from 'react-icons/fi';
 import api from '../../utils/api.js';
+import { useStore } from '../../../store/useStore.ts';
+import { FREE_DELIVERY_THRESHOLD, STANDARD_DELIVERY_FEE } from '../../../utils/formatters.ts';
 
 export const ProductList = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const highlightId = searchParams.get('highlight') || '';
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -53,27 +58,33 @@ export const ProductList = () => {
   }, []);
 
   // Fetch Products with filters
-  const fetchProducts = async (page = 1) => {
+  const fetchProducts = async (page = 1, overrides = null) => {
     setIsRefreshing(true);
     try {
+      const qSearch = overrides?.searchQuery !== undefined ? overrides.searchQuery : searchQuery;
+      const qCat = overrides?.selectedCategory !== undefined ? overrides.selectedCategory : selectedCategory;
+
       const params = new URLSearchParams({
         page: String(page),
-        limit: String(limit),
+        limit: String(highlightId ? 100 : limit),
       });
 
-      if (searchQuery.trim()) {
-        params.append('q', searchQuery.trim());
+      if (qSearch.trim()) {
+        params.append('q', qSearch.trim());
       }
 
-      if (selectedCategory) {
-        params.append('categoryId', selectedCategory);
+      if (qCat) {
+        params.append('categoryId', qCat);
       }
 
       const response = await api.get(`/products?${params.toString()}`);
 
       if (response.data?.success && response.data?.data) {
-        const { products: fetchedProducts, totalPages: pages, totalProducts: total, currentPage: cur } =
-          response.data.data;
+        const data = response.data.data;
+        const fetchedProducts = Array.isArray(data) ? data : data.products;
+        const pages = data.totalPages || 1;
+        const total = data.totalProducts ?? (Array.isArray(fetchedProducts) ? fetchedProducts.length : 0);
+        const cur = data.currentPage || 1;
         setProducts(fetchedProducts || []);
         setTotalPages(pages || 1);
         setTotalProducts(total || 0);
@@ -92,12 +103,28 @@ export const ProductList = () => {
   useEffect(() => {
     setCurrentPage(1);
     fetchProducts(1);
-  }, [selectedCategory]);
+  }, [selectedCategory, highlightId]);
+
+  useEffect(() => {
+    if (!highlightId || loading || products.length === 0) return;
+    const el = document.querySelector(`[data-highlight-id="${highlightId}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [highlightId, loading, products]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     setCurrentPage(1);
     fetchProducts(1);
+  };
+
+  const handleClearFilters = () => {
+    setSearchQuery('');
+    setSelectedCategory('');
+    setCurrentPage(1);
+    if (highlightId) setSearchParams({});
+    fetchProducts(1, { searchQuery: '', selectedCategory: '' });
   };
 
   const handlePageChange = (newPage) => {
@@ -216,6 +243,18 @@ export const ProductList = () => {
             </select>
           </div>
 
+          {(searchQuery || selectedCategory || highlightId) && (
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="inline-flex items-center gap-1 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              title="Clear all product filters"
+            >
+              <FiRotateCcw className="w-3.5 h-3.5" />
+              <span>Clear Filters</span>
+            </button>
+          )}
+
           <span className="text-xs text-slate-500 font-medium hidden sm:inline">
             Total: <span className="font-bold text-slate-900">{totalProducts}</span>
           </span>
@@ -282,9 +321,18 @@ export const ProductList = () => {
                   {products.map((product) => {
                     const firstImage = Array.isArray(product.images) && product.images.length > 0 ? product.images[0] : null;
                     const isLowStock = product.stock_quantity < 10;
+                    const isHighlighted = highlightId && String(product.id) === String(highlightId);
 
                     return (
-                      <tr key={product.id} className="hover:bg-slate-50/60 transition-colors group">
+                      <tr
+                        key={product.id}
+                        data-highlight-id={product.id}
+                        className={`transition-colors group ${
+                          isHighlighted
+                            ? 'bg-amber-50/80 ring-2 ring-inset ring-amber-400'
+                            : 'hover:bg-slate-50/60'
+                        }`}
+                      >
                         {/* Product Thumbnail & Name */}
                         <td className="py-3.5 px-6">
                           <div className="flex items-center gap-3">
@@ -327,7 +375,7 @@ export const ProductList = () => {
                           {product.category_name || 'Unassigned'}
                         </td>
 
-                        {/* Pricing */}
+                        {/* Pricing & Delivery */}
                         <td className="py-3.5 px-4">
                           <p className="font-bold text-slate-900">{formatPKR(product.price)}</p>
                           {product.compare_price && product.compare_price > product.price && (
@@ -335,6 +383,12 @@ export const ProductList = () => {
                               {formatPKR(product.compare_price)}
                             </p>
                           )}
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Delivery:{' '}
+                            <span className={Number(product.price) >= FREE_DELIVERY_THRESHOLD ? 'font-semibold text-emerald-700' : 'font-semibold text-slate-700'}>
+                              {Number(product.price) >= FREE_DELIVERY_THRESHOLD ? 'FREE' : `+ ${formatPKR(STANDARD_DELIVERY_FEE)}`}
+                            </span>
+                          </p>
                         </td>
 
                         {/* Stock Quantity & Low Stock Warning */}
@@ -342,7 +396,7 @@ export const ProductList = () => {
                           {isLowStock ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200">
                               <FiAlertTriangle className="w-3.5 h-3.5 text-red-600 shrink-0" />
-                              <span>{product.stock_quantity} Left</span>
+                              <span>{product.stock_quantity <= 0 ? 'Out of Stock' : `${product.stock_quantity} Left`}</span>
                             </span>
                           ) : (
                             <span className="font-semibold text-slate-700">
@@ -393,7 +447,7 @@ export const ProductList = () => {
                             <div className="flex items-center justify-end gap-1.5">
                               {/* View on Storefront */}
                               <Link
-                                to={`/product/${product.id}`}
+                                to={`/product/${product.slug || product.id}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
@@ -434,9 +488,16 @@ export const ProductList = () => {
               {products.map((product) => {
                 const firstImage = Array.isArray(product.images) && product.images.length > 0 ? product.images[0] : null;
                 const isLowStock = product.stock_quantity < 10;
+                const isHighlighted = highlightId && String(product.id) === String(highlightId);
 
                 return (
-                  <div key={product.id} className="p-4 space-y-3">
+                  <div
+                    key={product.id}
+                    data-highlight-id={product.id}
+                    className={`p-4 space-y-3 ${
+                      isHighlighted ? 'bg-amber-50/80 ring-2 ring-inset ring-amber-400' : ''
+                    }`}
+                  >
                     <div className="flex items-start gap-3">
                       <div className="w-16 h-16 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0">
                         {firstImage ? (
@@ -468,13 +529,21 @@ export const ProductList = () => {
                           {product.name}
                         </h4>
                         <div className="flex items-center justify-between mt-1">
-                          <span className="font-bold text-slate-900 text-sm">
-                            {formatPKR(product.price)}
-                          </span>
+                          <div>
+                            <span className="font-bold text-slate-900 text-sm">
+                              {formatPKR(product.price)}
+                            </span>
+                            <span className="block text-[10px] text-slate-500">
+                              Delivery:{' '}
+                              <span className={Number(product.price) >= FREE_DELIVERY_THRESHOLD ? 'font-semibold text-emerald-700' : 'font-semibold text-slate-700'}>
+                                {Number(product.price) >= FREE_DELIVERY_THRESHOLD ? 'FREE' : `+ ${formatPKR(STANDARD_DELIVERY_FEE)}`}
+                              </span>
+                            </span>
+                          </div>
                           {isLowStock ? (
                             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600">
                               <FiAlertTriangle className="w-3 h-3" />
-                              {product.stock_quantity} Left
+                              {product.stock_quantity <= 0 ? 'Out of Stock' : `${product.stock_quantity} Left`}
                             </span>
                           ) : (
                             <span className="text-[11px] text-slate-500 font-medium">
@@ -510,8 +579,9 @@ export const ProductList = () => {
                       ) : (
                         <>
                           <Link
-                            to={`/product/${product.id}`}
+                            to={`/product/${product.slug || product.id}`}
                             target="_blank"
+                            rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-slate-600 hover:text-blue-600 font-semibold"
                           >
                             <FiEye className="w-3.5 h-3.5" />

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { Search, ChevronRight, Sparkles, Filter } from 'lucide-react';
-import { PRODUCTS } from '../data/dummyData.ts';
 import { ProductGrid } from '../components/ProductGrid.jsx';
 import { ProductSkeleton } from '../components/ProductSkeleton.jsx';
 import { useStore } from '../store/useStore.ts';
@@ -45,7 +44,7 @@ export const SearchResultsPage = () => {
   }, [fetchCatalog, products]);
 
   const matchingProducts = useMemo(() => {
-    const list = products && products.length > 0 ? products : PRODUCTS;
+    const list = products || [];
     if (!debouncedQuery.trim()) return list;
     const q = debouncedQuery.toLowerCase().trim();
     return list.filter((item) => {

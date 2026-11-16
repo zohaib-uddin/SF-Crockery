@@ -104,8 +104,8 @@ export async function seedDashboardData() {
       const couponCode = coupons[randomInt(0, coupons.length - 1)];
       const discountPercentage = couponCode ? 10 : 0;
       const discountAmount = Math.round((subtotal * discountPercentage) / 100);
-      const shippingFee = subtotal > 5000 ? 0 : 350;
-      const totalAmount = subtotal - discountAmount + shippingFee;
+      const shippingFee = subtotal >= 5000 || subtotal === 0 ? 0 : 500;
+      const totalAmount = Math.max(0, subtotal - discountAmount + shippingFee);
 
       const shippingAddress = {
         full_name: user.full_name,

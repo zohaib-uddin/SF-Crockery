@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useStore } from '../store/useStore.ts';
-import { formatPrice, FREE_DELIVERY_THRESHOLD } from '../utils/formatters.ts';
+import { formatPrice, FREE_DELIVERY_THRESHOLD, STANDARD_DELIVERY_FEE } from '../utils/formatters.ts';
 
 export const CartDrawer: React.FC = () => {
   const {
@@ -161,8 +161,9 @@ export const CartDrawer: React.FC = () => {
                       {/* Quantity Stepper */}
                       <div className="flex items-center border border-gray-200 rounded-md bg-white">
                         <button
+                          type="button"
                           onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
-                          className="p-1 text-gray-600 hover:text-black hover:bg-gray-100 rounded-l transition-colors"
+                          className="p-1 text-gray-600 hover:text-black hover:bg-gray-100 rounded-l transition-colors cursor-pointer"
                           aria-label="Decrease quantity"
                         >
                           <Minus className="w-3 h-3" />
@@ -171,8 +172,15 @@ export const CartDrawer: React.FC = () => {
                           {item.quantity}
                         </span>
                         <button
-                          onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
-                          className="p-1 text-gray-600 hover:text-black hover:bg-gray-100 rounded-r transition-colors"
+                          type="button"
+                          disabled={item.quantity >= (typeof item.product.stockQuantity === 'number' ? item.product.stockQuantity : 999)}
+                          onClick={() => {
+                            const max = typeof item.product.stockQuantity === 'number' ? item.product.stockQuantity : 999;
+                            if (item.quantity < max) {
+                              updateQuantity(item.product.id, item.quantity + 1);
+                            }
+                          }}
+                          className="p-1 text-gray-600 hover:text-black hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed rounded-r transition-colors cursor-pointer"
                           aria-label="Increase quantity"
                         >
                           <Plus className="w-3 h-3" />
@@ -184,6 +192,11 @@ export const CartDrawer: React.FC = () => {
                         {formatPrice(item.product.discountedPrice * item.quantity)}
                       </span>
                     </div>
+                    {item.quantity >= (typeof item.product.stockQuantity === 'number' ? item.product.stockQuantity : 999) && (
+                      <span className="text-[10px] text-red-600 font-semibold mt-1">
+                        You are out of stock (Max {item.product.stockQuantity})
+                      </span>
+                    )}
                   </div>
                 </div>
               ))
@@ -233,14 +246,14 @@ export const CartDrawer: React.FC = () => {
                     {finalTotal >= FREE_DELIVERY_THRESHOLD ? (
                       <span className="text-emerald-600 uppercase font-bold">FREE</span>
                     ) : (
-                      formatPrice(250)
+                      formatPrice(STANDARD_DELIVERY_FEE)
                     )}
                   </span>
                 </div>
                 <div className="flex justify-between text-sm font-bold text-gray-950 pt-2 border-t border-gray-200">
                   <span>Total Amount</span>
                   <span className="tabular-nums">
-                    {formatPrice(finalTotal + (finalTotal >= FREE_DELIVERY_THRESHOLD ? 0 : 250))}
+                    {formatPrice(finalTotal + (finalTotal >= FREE_DELIVERY_THRESHOLD ? 0 : STANDARD_DELIVERY_FEE))}
                   </span>
                 </div>
               </div>

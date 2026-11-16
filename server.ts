@@ -29,6 +29,7 @@ import adminUserRoutes from './src/routes/adminUserRoutes.ts';
 import adminOrderRoutes from './src/routes/adminOrderRoutes.ts';
 import adminReviewRoutes from './src/routes/adminReviewRoutes.ts';
 import adminMessageRoutes from './src/routes/adminMessageRoutes.ts';
+import uploadRoutes from './src/routes/uploadRoutes.ts';
 
 dotenv.config();
 
@@ -143,6 +144,7 @@ app.use('/api/admin/reviews', adminReviewRoutes);
 app.use('/api/admin/messages', adminMessageRoutes);
 app.use('/api/admin/coupons', couponRoutes);
 app.use('/api/admin/notifications', notificationRoutes);
+app.use('/api/upload', uploadRoutes);
 
 // Testing Database Connection Endpoint (GET /api/test-db)
 app.get('/api/test-db', async (req: Request, res: Response) => {
