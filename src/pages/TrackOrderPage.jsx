@@ -31,7 +31,7 @@ export const TrackOrderPage = () => {
     }
   }, [user]);
 
-  // Read URL query parameter: ?orderId=SMC-12345 or ?id=SMC-12345
+  // Read URL query parameter: ?orderId=SFC-12345 or ?id=SFC-12345
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const queryId = params.get('orderId') || params.get('id');
@@ -203,7 +203,7 @@ export const TrackOrderPage = () => {
                   setSearchId(e.target.value);
                   if (searchError) setSearchError('');
                 }}
-                placeholder="Search Order # (e.g. SMC-)"
+                placeholder="Search Order # (e.g. SFC-)"
                 className="w-full pl-9 pr-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black bg-white"
               />
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />

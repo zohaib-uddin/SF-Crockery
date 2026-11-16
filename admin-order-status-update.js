@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * SF Crockery - GOOGLE APPS SCRIPT: ORDER STATUS UPDATE NOTIFICATION SERVICE (v1)
+ * SF CROCKERY - GOOGLE APPS SCRIPT: ORDER STATUS UPDATE NOTIFICATION SERVICE (v1)
  * ============================================================================
  * 
  * Yeh script Admin dwara order status (processing, shipped, delivered, cancelled)
@@ -35,7 +35,7 @@ var SECRET_API_KEY = "";
  */
 function testSendOrderStatusUpdateEmail() {
   var testEmail = "zohaibuddin127@gmail.com";
-  var testOrderNumber = "SMC-" + Math.floor(100000 + Math.random() * 900000);
+  var testOrderNumber = "SFC-" + Math.floor(100000 + Math.random() * 900000);
 
   Logger.log("Testing Order Status Update dispatch to: " + testEmail);
 
@@ -115,7 +115,7 @@ function doPost(e) {
 function executeSendStatusUpdate(data) {
   try {
     var recipient = String(data.to || data.email).trim().toLowerCase();
-    var orderNumber = data.orderNumber || data.order_number || data.id || "SMC-Order";
+    var orderNumber = data.orderNumber || data.order_number || data.id || "SFC-Order";
     var status = String(data.status || "processing").toLowerCase();
     var customerName = data.customerName || data.name || "Valued Customer";
     var trackingId = data.trackingId || data.tracking_id || "";
@@ -127,19 +127,19 @@ function executeSendStatusUpdate(data) {
     var statusBadgeText = "Status: Processing";
 
     if (status === "delivered") {
-      statusTitle = "Delivered 🎉";
+      statusTitle = "Delivered";
       statusColor = "#059669"; // emerald
       statusBadgeText = "Delivered Successfully";
     } else if (status === "shipped") {
-      statusTitle = "Dispatched & In Transit 🚚";
+      statusTitle = "Dispatched & In Transit";
       statusColor = "#4f46e5"; // indigo
       statusBadgeText = "Dispatched via TCS Express";
     } else if (status === "processing") {
-      statusTitle = "Processing & Packaging 📦";
+      statusTitle = "Processing & Packaging";
       statusColor = "#2563eb";
       statusBadgeText = "Packaging & Inspection";
     } else if (status === "cancelled") {
-      statusTitle = "Cancelled ❌";
+      statusTitle = "Cancelled";
       statusColor = "#dc2626";
       statusBadgeText = "Order Cancelled";
     }
@@ -163,8 +163,7 @@ function executeSendStatusUpdate(data) {
       (trackingId ? ("Tracking ID: " + trackingId + "\n") : "") +
       (paymentStatus ? ("Payment: " + paymentStatus + "\n") : "") +
       (customMessage ? ("Note: " + customMessage + "\n\n") : "\n") +
-      "Thank you for choosing SF Crockery Pakistan.\n" +
-      "WhatsApp Support: +92 305 7157770";
+      "Thank you for choosing SF Crockery Pakistan.\n";
 
     try {
       GmailApp.sendEmail(recipient, subject, plainBody, {
@@ -230,7 +229,6 @@ function generateStatusHtml(info) {
         '</div>' +
       '</div>' +
       '<div class="footer">' +
-        'WhatsApp Helpline: <strong>+92 305 7157770</strong><br>' +
         '&copy; ' + year + ' SF Crockery Pakistan. Delivering elegance nationwide.' +
       '</div>' +
     '</div></div></body></html>';

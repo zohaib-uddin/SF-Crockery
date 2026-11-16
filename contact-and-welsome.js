@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * SF Crockery - GOOGLE APPS SCRIPT: CONTACT & WELCOME EMAIL SERVICE (v2)
+ * SF CROCKERY - GOOGLE APPS SCRIPT: CONTACT & WELCOME EMAIL SERVICE (v2)
  * ============================================================================
  * 
  * Yeh script Support Inquiry Reply aur New User Welcome emails ke liye hai.
@@ -174,7 +174,6 @@ function generateContactReplyHtml(customerName, subject, replyMessage) {
       '<h2 style="font-size:18px;margin-top:16px;color:#0f172a;">Response to: ' + escapeHtml(subject) + '</h2>' +
       '<p style="font-size:14px;color:#334155;">Dear <strong>' + escapeHtml(customerName) + '</strong>,<br><br>Thank you for contacting SF Crockery Customer Support. In response to your inquiry:</p>' +
       '<div class="reply-box">' + escapeHtml(replyMessage) + '</div>' +
-      '<p style="font-size:13px;color:#64748b;">If you need further help, reply to this email or WhatsApp us at +92 305 7157770.</p>' +
       '<div style="margin-top:24px;font-size:12px;color:#94a3b8;border-top:1px solid #f1f5f9;padding-top:12px;">&copy; ' + year + ' SF Crockery Pakistan.</div>' +
     '</div></div></body></html>';
 }

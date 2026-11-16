@@ -223,7 +223,7 @@ export async function initAuthSchema(): Promise<void> {
     await executeSql(client, `ALTER TABLE orders ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT false;`);
     await executeSql(
       client,
-      `UPDATE orders SET invoice_id = 'INV-' || REPLACE(order_number, 'SMC-', '') WHERE invoice_id IS NULL AND order_number IS NOT NULL;`,
+      `UPDATE orders SET invoice_id = 'INV-' || REPLACE(REPLACE(order_number, 'SFC-', ''), 'SMC-', '') WHERE invoice_id IS NULL AND order_number IS NOT NULL;`,
       'backfill orders.invoice_id'
     );
 

@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * SF Crockery - GOOGLE APPS SCRIPT: ORDER CONFIRMATION EMAIL SERVICE (v2)
+ * SF CROCKERY - GOOGLE APPS SCRIPT: ORDER CONFIRMATION EMAIL SERVICE (v2)
  * ============================================================================
  * 
  * Yeh script Order Placed hone par instant itemized invoice emails bhejane ke liye hai.
@@ -34,7 +34,7 @@ var SECRET_API_KEY = "";
  */
 function testSendOrderConfirmationEmail() {
   var testEmail = "zohaibuddin127@gmail.com";
-  var testOrderNumber = "SMC-" + Math.floor(100000 + Math.random() * 900000);
+  var testOrderNumber = "SFC-" + Math.floor(100000 + Math.random() * 900000);
 
   Logger.log("Testing Order confirmation dispatch to: " + testEmail);
 
@@ -43,7 +43,7 @@ function testSendOrderConfirmationEmail() {
     customerName: "Zohaib Uddin",
     subtotal: 9500,
     discount_amount: 500,
-    coupon_code: "SMWELCOME",
+    coupon_code: "SFWELCOME",
     shipping_fee: 0,
     total_amount: 9000,
     payment_method: "Cash on Delivery",
@@ -151,7 +151,7 @@ function executeSendOrderConfirmation(data) {
   try {
     var recipient = data.to;
     var order = data.order || {};
-    var orderNumber = order.orderNumber || order.order_number || order.id || ("SMC-" + Math.floor(100000 + Math.random() * 900000));
+    var orderNumber = order.orderNumber || order.order_number || order.id || ("SFC-" + Math.floor(100000 + Math.random() * 900000));
     var subject = data.subject || ("Order Confirmed! #" + orderNumber + " - SF Crockery");
 
     var htmlBody = data.html || generateOrderConfirmationHtml(order, orderNumber);
@@ -159,7 +159,6 @@ function executeSendOrderConfirmation(data) {
       "Order Number: #" + orderNumber + "\n" +
       "Total Amount: Rs. " + (order.total_amount || order.totalAmount || order.total || 0) + "\n\n" +
       "Thank you for shopping with SF Crockery. Your items are being packed.\n" +
-      "WhatsApp Support: +92 305 7157770\n\n" +
       "SF Crockery Pakistan";
 
     try {
@@ -267,7 +266,7 @@ function generateOrderConfirmationHtml(order, orderNumber) {
           '<strong>Courier:</strong> 2 &ndash; 4 Working Days (TCS / Trax Express)' +
         '</div>' +
       '</div>' +
-      '<div class="footer">WhatsApp Helpline: <strong>+92 305 7157770</strong><br>&copy; ' + year + ' SF Crockery Pakistan. Delivering elegance nationwide.</div>' +
+      '<div class="footer">&copy; ' + year + ' SF Crockery Pakistan. Delivering elegance nationwide.</div>' +
     '</div></div></body></html>';
 }
 

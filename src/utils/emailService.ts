@@ -361,7 +361,6 @@ export const generateOrderConfirmationEmailHtml = (order: any): string => {
           </p>
 
           <div class="footer">
-            Need assistance with your order? Reply directly to this email or WhatsApp us at +92 305 7157770.<br>
             © ${new Date().getFullYear()} SF Crockery Pakistan. All rights reserved.
           </div>
         </div>
@@ -398,8 +397,6 @@ export const generateContactReplyEmailHtml = (subject: string, replyMessage: str
             Thank you for reaching out to SF Crockery Customer Support. In response to your inquiry:
           </div>
           <div class="reply-box">${replyMessage}</div>
-          <div class="content">
-            If you have any further questions or require additional assistance, simply reply to this email or message our customer care team on WhatsApp at <strong>+92 305 7157770</strong>.
           </div>
           <div class="footer">
             Best regards,<br>
@@ -481,9 +478,7 @@ export const generateOrderStatusUpdateEmailHtml = (
             </tr>
           </table>
 
-          <p style="font-size: 13px; color: #475569; line-height: 1.6;">
-            If you have any questions or require address changes, please message our dedicated customer helpline on WhatsApp at <strong>+92 305 7157770</strong>.
-          </p>
+    
 
           <div class="footer">
             &copy; ${new Date().getFullYear()} SF Crockery Pakistan · Delivering tableware elegance across Pakistan

@@ -77,7 +77,7 @@ export async function seedDashboardData() {
       const user = users[randomInt(0, users.length - 1)];
       const city = pakistaniCities[randomInt(0, pakistaniCities.length - 1)];
       const orderDate = getRandomDateInPastDays(30);
-      const orderNumber = `SM-${orderDate.getFullYear()}${(orderDate.getMonth() + 1)
+      const orderNumber = `SFC-${orderDate.getFullYear()}${(orderDate.getMonth() + 1)
         .toString()
         .padStart(2, '0')}-${randomInt(10000, 99999)}`;
 

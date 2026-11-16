@@ -1,42 +1,3 @@
-/**
- * ============================================================================
- * SF Crockery - GOOGLE APPS SCRIPT: OTP VERIFICATION EMAIL SERVICE (v2)
- * ============================================================================
- * 
- * Yeh script Registration, Login aur Checkout OTP verification emails ke liye hai.
- * 
- * ----------------------------------------------------------------------------
- * 🧪 TESTING INSTRUCTIONS (Pehle Isse Test Karein):
- * ----------------------------------------------------------------------------
- * 1. Upar toolbar mein function dropdown mein "testSendOtpEmail" select karein.
- * 2. Run (▶️) button par click karein.
- * 3. Pop-up aayega: "Authorization Required" -> "Review Permissions" dabayein.
- * 4. Apna Google account select karein -> "Advanced" -> "Go to ... (unsafe)" -> "Allow".
- * 5. Execution log mein dekhein: "✅ SUCCESS: Test OTP email sent to zohaibuddin127@gmail.com".
- * 6. Apna Gmail inbox check karein!
- * 
- * ----------------------------------------------------------------------------
- * 🚀 DEPLOYMENT INSTRUCTIONS (Zaroori Steps):
- * ----------------------------------------------------------------------------
- * 1. Jab test chal jaye to top-right par "Deploy" -> "Manage deployments" par click karein.
- *    (Agar pehli bar kar rahe hain to "New deployment").
- * 2. Pencil icon ✏️ (Edit) par click karein.
- * 3. "Version": select karein "New version" (⚠️ Yeh laazmi hai taake naya code active ho!).
- * 4. "Execute as": "Me (your email)"
- * 5. "Who has access": "Anyone" (⚠️ ZAROORI: "Anyone" hi hona chahiye!).
- * 6. "Deploy" button dabayein.
- * 7. Jo Web App URL milega, usko .env mein paste karein:
- *    APPS_SCRIPT_OTP_URL=https://script.google.com/macros/s/.../exec
- * ============================================================================
- */
-
-// Optional Secret API Key (Default empty - agar secret use na karna ho to empty rehne dein)
-var SECRET_API_KEY = "";
-
-/**
- * 🧪 TEST FUNCTION: Isko Google Apps Script editor se direct Run (▶️) karke test karein.
- * Yeh function turant zohaibuddin127@gmail.com par real OTP email bhejega.
- */
 function testSendOtpEmail() {
   var testEmail = "zohaibuddin127@gmail.com";
   var testOtp = "749215";
@@ -234,7 +195,6 @@ function generateOtpHtmlTemplate(otpCode, purpose, customerName, expiryMinutes) 
         '</div>' +
       '</div>' +
       '<div class="footer">' +
-        'Need help? WhatsApp support at <strong>+92 305 7157770</strong><br>' +
         '&copy; ' + year + ' SF Crockery Pakistan. Delivering elegance nationwide.' +
       '</div>' +
     '</div></div></body></html>';

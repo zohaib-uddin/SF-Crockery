@@ -26,7 +26,7 @@ const ALLOWED_STATUSES: OrderStatus[] = [
 export let fallbackOrders: Order[] = [
   {
     id: 1,
-    order_number: 'SM-1793899200000',
+    order_number: 'SFC-1793899200000',
     user_id: 'user-test-123',
     status: 'pending',
     subtotal: 48500,
@@ -235,8 +235,8 @@ export const checkoutOrder = async (req: AuthenticatedRequest, res: Response): P
       await ensureOrderExtraColumns();
 
       // Step 5: Generate unique randomized order number & invoice ID
-      const orderNumber = `SMC-${Math.floor(10000 + Math.random() * 90000)}${Math.random().toString(36).substring(2, 4).toUpperCase()}`;
-      const invoiceId = `INV-${orderNumber.replace('SMC-', '')}`;
+      const orderNumber = `SFC-${Math.floor(10000 + Math.random() * 90000)}${Math.random().toString(36).substring(2, 4).toUpperCase()}`;
+      const invoiceId = `INV-${orderNumber.replace(/^S(?:FC|MC)-/i, '')}`;
 
       // Step 6: Insert into orders table
       const insertOrderQuery = `
@@ -329,8 +329,8 @@ export const checkoutOrder = async (req: AuthenticatedRequest, res: Response): P
     }
   } else {
     // In-memory fallback
-    const orderNumber = `SMC-${Math.floor(10000 + Math.random() * 90000)}${Math.random().toString(36).substring(2, 4).toUpperCase()}`;
-    const invoiceId = `INV-${orderNumber.replace('SMC-', '')}`;
+    const orderNumber = `SFC-${Math.floor(10000 + Math.random() * 90000)}${Math.random().toString(36).substring(2, 4).toUpperCase()}`;
+    const invoiceId = `INV-${orderNumber.replace(/^S(?:FC|MC)-/i, '')}`;
     const subtotal: number = 48500;
     const shippingFee = subtotal >= FREE_DELIVERY_THRESHOLD || subtotal === 0 ? 0 : STANDARD_DELIVERY_FEE;
     let discountAmount = 0;
@@ -422,7 +422,7 @@ export const getUserOrders = async (req: AuthenticatedRequest, res: Response): P
         await ensureOrderExtraColumns();
         const query = `
           SELECT o.id, o.order_number,
-                 COALESCE(o.invoice_id, 'INV-' || REPLACE(o.order_number, 'SMC-', '')) AS invoice_id,
+                 COALESCE(o.invoice_id, 'INV-' || REPLACE(REPLACE(o.order_number, 'SFC-', ''), 'SMC-', '')) AS invoice_id,
                  o.status, o.subtotal, o.discount_amount, o.coupon_code,
                  o.shipping_fee, o.total_amount, o.payment_method, o.payment_status,
                  o.shipping_address, o.billing_address,
@@ -530,8 +530,8 @@ export const getUserOrders = async (req: AuthenticatedRequest, res: Response): P
       .map((o) => ({
         id: o.id,
         order_number: o.order_number,
-        invoice_id: o.invoice_id || `INV-${(o.order_number || `SMC-${o.id}`).replace('SMC-', '')}`,
-        invoiceId: o.invoice_id || `INV-${(o.order_number || `SMC-${o.id}`).replace('SMC-', '')}`,
+        invoice_id: o.invoice_id || `INV-${(o.order_number || `SFC-${o.id}`).replace(/^S(?:FC|MC)-/i, '')}`,
+        invoiceId: o.invoice_id || `INV-${(o.order_number || `SFC-${o.id}`).replace(/^S(?:FC|MC)-/i, '')}`,
         status: o.status,
         subtotal: o.subtotal,
         discount_amount: o.discount_amount,
@@ -596,7 +596,7 @@ export const getOrderById = async (req: AuthenticatedRequest, res: Response): Pr
 
       const selectBase = `
         SELECT o.*,
-               COALESCE(o.invoice_id, 'INV-' || REPLACE(o.order_number, 'SMC-', '')) AS resolved_invoice_id,
+               COALESCE(o.invoice_id, 'INV-' || REPLACE(REPLACE(o.order_number, 'SFC-', ''), 'SMC-', '')) AS resolved_invoice_id,
                u.id AS account_user_id,
                u.name AS profile_name,
                u.email AS profile_email,
@@ -647,8 +647,8 @@ export const getOrderById = async (req: AuthenticatedRequest, res: Response): Pr
             success: true,
             data: {
               ...memOrder,
-              invoice_id: memOrder.invoice_id || `INV-${(memOrder.order_number || `SMC-${memOrder.id}`).replace('SMC-', '')}`,
-              invoiceId: memOrder.invoice_id || `INV-${(memOrder.order_number || `SMC-${memOrder.id}`).replace('SMC-', '')}`,
+              invoice_id: memOrder.invoice_id || `INV-${(memOrder.order_number || `SFC-${memOrder.id}`).replace(/^S(?:FC|MC)-/i, '')}`,
+              invoiceId: memOrder.invoice_id || `INV-${(memOrder.order_number || `SFC-${memOrder.id}`).replace(/^S(?:FC|MC)-/i, '')}`,
               customer,
             },
           });
@@ -742,8 +742,8 @@ export const getOrderById = async (req: AuthenticatedRequest, res: Response): Pr
         success: true,
         data: {
           ...order,
-          invoice_id: order.invoice_id || `INV-${(order.order_number || `SMC-${order.id}`).replace('SMC-', '')}`,
-          invoiceId: order.invoice_id || `INV-${(order.order_number || `SMC-${order.id}`).replace('SMC-', '')}`,
+          invoice_id: order.invoice_id || `INV-${(order.order_number || `SFC-${order.id}`).replace(/^S(?:FC|MC)-/i, '')}`,
+          invoiceId: order.invoice_id || `INV-${(order.order_number || `SFC-${order.id}`).replace(/^S(?:FC|MC)-/i, '')}`,
           customer,
         },
       });
@@ -1068,8 +1068,8 @@ export const createDirectOrder = async (req: Request, res: Response): Promise<vo
     const shippingFee = subtotal >= FREE_DELIVERY_THRESHOLD || subtotal === 0 ? 0 : STANDARD_DELIVERY_FEE;
     const discountAmount = Number(reqDiscount || 0);
     const totalAmount = Math.max(0, subtotal - discountAmount + shippingFee);
-    const orderNumber = `SMC-${Math.floor(10000 + Math.random() * 90000)}${Math.random().toString(36).substring(2, 4).toUpperCase()}`;
-    const invoiceId = `INV-${orderNumber.replace('SMC-', '')}`;
+    const orderNumber = `SFC-${Math.floor(10000 + Math.random() * 90000)}${Math.random().toString(36).substring(2, 4).toUpperCase()}`;
+    const invoiceId = `INV-${orderNumber.replace(/^S(?:FC|MC)-/i, '')}`;
 
     const memoryId = nextOrderId++;
     const memoryOrderItems = items.map((it: any, idx: number) => ({

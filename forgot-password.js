@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * SF Crockery - GOOGLE APPS SCRIPT: FORGOT PASSWORD EMAIL SERVICE (v2)
+ * SF CROCKERY - GOOGLE APPS SCRIPT: FORGOT PASSWORD EMAIL SERVICE (v2)
  * ============================================================================
  * 
  * Yeh script Password Reset links aur tokens emails par bhejane ke liye hai.
@@ -34,7 +34,7 @@ var SECRET_API_KEY = "";
  */
 function testSendPasswordResetEmail() {
   var testEmail = "zohaibuddin127@gmail.com";
-  var testLink = "https://smcrockery.pk/reset-password?token=test_reset_token_123456";
+  var testLink = "https://sfcrockery.pk/reset-password?token=test_reset_token_123456";
   var testCode = "481029";
   var testName = "Zohaib Uddin";
 
@@ -226,7 +226,6 @@ function generatePasswordResetHtml(resetLink, resetCode, customerName, expiryMin
         '</div>' +
       '</div>' +
       '<div class="footer">' +
-        'Need help? WhatsApp: +92 305 7157770<br>' +
         '&copy; ' + year + ' SF Crockery Pakistan. All rights reserved.' +
       '</div>' +
     '</div></div></body></html>';

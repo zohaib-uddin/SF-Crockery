@@ -662,7 +662,7 @@ export async function seedDatabase() {
           order_number, user_id, status, total_amount, shipping_fee,
           shipping_address, payment_method, payment_status, created_at
         ) VALUES (
-          'SMC-84912', $1, 'Delivered', 4998.00, 0.00,
+          'SFC-84912', $1, 'Delivered', 4998.00, 0.00,
           $2, 'Cash on Delivery', 'Paid', NOW() - INTERVAL '5 days'
         )
         ON CONFLICT (order_number) DO NOTHING
@@ -696,7 +696,7 @@ export async function seedDatabase() {
           order_number, user_id, status, total_amount, shipping_fee,
           shipping_address, payment_method, payment_status, created_at
         ) VALUES (
-          'SMC-91045', $1, 'Processing', 5249.00, 0.00,
+          'SFC-91045', $1, 'Processing', 5249.00, 0.00,
           $2, 'Cash on Delivery', 'Pending', NOW() - INTERVAL '1 day'
         )
         ON CONFLICT (order_number) DO NOTHING

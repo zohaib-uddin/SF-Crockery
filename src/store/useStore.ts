@@ -254,7 +254,7 @@ export const useStore = create<StoreState>((set, get) => ({
           return {
             id: o.order_number || String(o.id),
             orderNumber: o.order_number || String(o.id),
-            invoiceId: o.invoice_id || o.invoiceId || `INV-${String(o.order_number || o.id).replace('SMC-', '')}`,
+            invoiceId: o.invoice_id || o.invoiceId || `INV-${String(o.order_number || o.id).replace(/^S(?:FC|MC)-/i, '')}`,
             date: o.created_at ? new Date(o.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent',
             status: normalizedStatus,
             paymentStatus: rawPayStatus,
@@ -559,7 +559,7 @@ export const useStore = create<StoreState>((set, get) => ({
     const subtotal = effectiveItems.reduce((acc, it) => acc + it.product.discountedPrice * it.quantity, 0);
     const shipping = subtotal >= FREE_DELIVERY_THRESHOLD || subtotal === 0 ? 0 : STANDARD_DELIVERY_FEE;
     const total = Math.max(0, subtotal - discountAmount + shipping);
-    let orderId = 'SMC-' + Math.floor(10000 + Math.random() * 90000);
+    let orderId = 'SFC-' + Math.floor(10000 + Math.random() * 90000);
 
     const formattedShipping = {
       fullName: shippingDetails.fullName || shippingDetails.full_name || 'Customer',
@@ -597,7 +597,7 @@ export const useStore = create<StoreState>((set, get) => ({
       country: bSource.country || 'Pakistan',
     };
 
-    const defaultInvoiceId = `INV-${orderId.replace('SMC-', '')}`;
+    const defaultInvoiceId = `INV-${orderId.replace(/^S(?:FC|MC)-/i, '')}`;
 
     let confirmedOrder: Order = {
       id: orderId,

@@ -67,7 +67,7 @@ const getFallbackAdminOrders = (
       const addrName = (addr?.fullName || addr?.full_name || '').toLowerCase();
       const addrEmail = (addr?.email || '').toLowerCase();
       const contactEmail = ((o as any).contact_email || '').toLowerCase();
-      const invoiceId = (o.invoice_id || `INV-${(o.order_number || `SMC-${o.id}`).replace('SMC-', '')}`).toLowerCase();
+      const invoiceId = (o.invoice_id || `INV-${(o.order_number || `SFC-${o.id}`).replace(/^S(?:FC|MC)-/i, '')}`).toLowerCase();
 
       const profile = Array.from(fallbackProfiles.values()).find(
         (p) => String(p.id) === String(o.user_id) || p.email?.toLowerCase() === String(o.user_id).toLowerCase()
@@ -114,11 +114,11 @@ const getFallbackAdminOrders = (
       'Guest Customer';
     const custEmail = profile?.email || (o as any).contact_email || parsedAddress?.email || 'N/A';
     const custPhone = profile?.phone || 'Not provided';
-    const invoiceId = o.invoice_id || `INV-${(o.order_number || `SMC-${o.id}`).replace('SMC-', '')}`;
+    const invoiceId = o.invoice_id || `INV-${(o.order_number || `SFC-${o.id}`).replace(/^S(?:FC|MC)-/i, '')}`;
 
     return {
       id: o.id,
-      orderNumber: o.order_number || (o as any).orderNumber || `SMC-${o.id}`,
+      orderNumber: o.order_number || (o as any).orderNumber || `SFC-${o.id}`,
       invoiceId,
       invoice_id: invoiceId,
       userId: o.user_id,
@@ -243,7 +243,7 @@ export const getAdminOrders = async (req: AuthenticatedRequest, res: Response): 
           SELECT 
             o.id,
             o.order_number,
-            COALESCE(o.invoice_id, 'INV-' || REPLACE(o.order_number, 'SMC-', '')) AS invoice_id,
+            COALESCE(o.invoice_id, 'INV-' || REPLACE(REPLACE(o.order_number, 'SFC-', ''), 'SMC-', '')) AS invoice_id,
             o.user_id,
             o.status,
             COALESCE(o.subtotal, 0) AS subtotal,
@@ -719,7 +719,7 @@ export const getAdminOrderById = async (
           SELECT 
             o.id,
             o.order_number,
-            COALESCE(o.invoice_id, 'INV-' || REPLACE(o.order_number, 'SMC-', '')) AS invoice_id,
+            COALESCE(o.invoice_id, 'INV-' || REPLACE(REPLACE(o.order_number, 'SFC-', ''), 'SMC-', '')) AS invoice_id,
             o.user_id,
             o.status,
             COALESCE(o.subtotal, 0) AS subtotal,
@@ -875,7 +875,7 @@ export const getAdminOrderById = async (
         'Guest Customer';
       const custEmail = profile?.email || (match as any).contact_email || parsedAddress?.email || 'N/A';
       const custPhone = profile ? (profile.phone || 'Not provided') : ((match as any).contact_phone || parsedAddress?.phone || 'N/A');
-      const invoiceId = match.invoice_id || `INV-${(match.order_number || `SMC-${match.id}`).replace('SMC-', '')}`;
+      const invoiceId = match.invoice_id || `INV-${(match.order_number || `SFC-${match.id}`).replace(/^S(?:FC|MC)-/i, '')}`;
 
       const formatted = {
         ...match,

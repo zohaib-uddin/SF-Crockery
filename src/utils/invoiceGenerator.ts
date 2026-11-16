@@ -75,7 +75,7 @@ const formatFullStreet = (addr: InvoiceAddress): string => {
 const normalizeInvoiceInput = (raw: any): InvoiceData => {
   if (!raw) {
     return {
-      orderNumber: 'SMC-000',
+      orderNumber: 'SFC-000',
       invoiceId: 'INV-000',
       items: [],
       subtotal: 0,
@@ -102,9 +102,9 @@ const normalizeInvoiceInput = (raw: any): InvoiceData => {
     }
   }
 
-  const orderNumber = String(raw.orderNumber || raw.order_number || raw.id || 'SMC-000');
+  const orderNumber = String(raw.orderNumber || raw.order_number || raw.id || 'SFC-000');
   const invoiceId = String(
-    raw.invoiceId || raw.invoice_id || `INV-${orderNumber.replace(/^SMC-/i, '')}`
+    raw.invoiceId || raw.invoice_id || `INV-${orderNumber.replace(/^S(?:FC|MC)-/i, '')}`
   );
 
   const rawItems = Array.isArray(raw.items) ? raw.items : [];
