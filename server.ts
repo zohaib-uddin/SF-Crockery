@@ -189,7 +189,7 @@ app.get('/api/test-db', async (req: Request, res: Response) => {
       return res.status(200).json({
         success: true,
         status: 'connected',
-        message: '✅ Successfully connected to Neon PostgreSQL Database',
+        message: '✅ Successfully connected to Neonn PostgreSQL Database',
         database: nowRes.rows[0]?.db_name,
         serverTime: nowRes.rows[0]?.current_time,
         counts: {
